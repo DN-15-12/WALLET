@@ -2,7 +2,7 @@
 
 use number_formatter::BigNumberFormatter;
 use primitives::Chain;
-use dioxus::prelude::ReadableExt
+use dioxus::prelude::ReadableExt;
     
 use crate::core_bridge::TrackedAsset;
 use crate::format::{format_fiat, format_units};

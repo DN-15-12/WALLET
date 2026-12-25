@@ -1,0 +1,20 @@
+[package]
+name = "defi"
+edition = { workspace = true }
+version = { workspace = true }
+
+[dependencies]
+num-bigint = { workspace = true }
+async-trait = { workspace = true }
+gem_encoding = { path = "../gem_encoding" }
+futures = { workspace = true }
+gem_client = { path = "../gem_client" }
+gem_reqwest = { path = "../gem_reqwest" }
+jupiter = { path = "../jupiter" }
+number_formatter = { path = "../number_formatter" }
+primitives = { path = "../primitives" }
+serde = { workspace = true }
+settings = { path = "../settings" }
+
+[dev-dependencies]
+serde_json = { workspace = true }

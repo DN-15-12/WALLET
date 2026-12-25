@@ -1,0 +1,221 @@
+[
+  {
+    "request": {
+      "address": "EQA26n1eVOKbzxZQr7hIswf7_kykj8gGhybp_7w5FFmwyA21",
+      "method": "estimate_swap_out",
+      "stack": [
+        {
+          "type": "slice",
+          "value": "te6cckEBAQEAJAAAQxALETqZS1AkoWcZ9pE5Mo63WVlsOKJfWQKLFG/s3DYh3+iNJO1L"
+        },
+        {
+          "type": "num",
+          "value": "4975000"
+        }
+      ]
+    },
+    "response": {
+      "exit_code": 0,
+      "stack": [
+        {
+          "type": "cell",
+          "value": "te6cckEBAQEAJAAAQxAC+VYUPEYXaVebrvLjLMLXvBgoP0DSC7A+QyzWA6wz/8gGpN8r"
+        },
+        {
+          "type": "num",
+          "value": "0xa60377eb508"
+        },
+        {
+          "type": "num",
+          "value": "0x3095"
+        }
+      ]
+    }
+  },
+  {
+    "request": {
+      "address": "EQA-X_yo3fzzbDbJ_0bzFWKqtRuZFIRa1sJsveZJ1YpViO3r",
+      "method": "estimate_swap_out",
+      "stack": [
+        {
+          "type": "slice",
+          "value": "te6cckEBAQEAJAAAQxALETqZS1AkoWcZ9pE5Mo63WVlsOKJfWQKLFG/s3DYh3+iNJO1L"
+        },
+        {
+          "type": "num",
+          "value": "4975000"
+        }
+      ]
+    },
+    "response": {
+      "exit_code": 0,
+      "stack": [
+        {
+          "type": "cell",
+          "value": "te6cckEBAQEAAwAAAQiFl+L/"
+        },
+        {
+          "type": "num",
+          "value": "0xd84b1f83"
+        },
+        {
+          "type": "num",
+          "value": "0x136f"
+        }
+      ]
+    }
+  },
+  {
+    "request": {
+      "address": "EQCUhnOllvxtLDEj3_9k0yMeTQ4Wv6rFBtXr2wnzKzucZeER",
+      "method": "estimate_swap_out",
+      "stack": [
+        {
+          "type": "slice",
+          "value": "te6cckEBAQEAAwAAAQiFl+L/"
+        },
+        {
+          "type": "num",
+          "value": "3628801923"
+        }
+      ]
+    },
+    "response": {
+      "exit_code": 0,
+      "stack": [
+        {
+          "type": "cell",
+          "value": "te6cckEBAQEAJAAAQxAC+VYUPEYXaVebrvLjLMLXvBgoP0DSC7A+QyzWA6wz/8gGpN8r"
+        },
+        {
+          "type": "num",
+          "value": "0xb5f933e89a3"
+        },
+        {
+          "type": "num",
+          "value": "0x8a6d84"
+        }
+      ]
+    }
+  },
+  {
+    "request": {
+      "address": "EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs",
+      "method": "get_wallet_address",
+      "stack": [
+        {
+          "type": "slice",
+          "value": "te6cckEBAQEAJAAAQ4AJHfu12gVWgRWDG2Qzn0dKsMQpiriurLvy/Xv7olq2trCGhpUy"
+        }
+      ]
+    },
+    "response": {
+      "exit_code": 0,
+      "stack": [
+        {
+          "type": "cell",
+          "value": "te6cckEBAQEAJAAAQ4AaahROI/RaOBLF6HIcgcDEwNum+4gVf9XpkMweEgOJnxDxDGwR"
+        }
+      ]
+    }
+  },
+  {
+    "request": {
+      "address": "EQANQVhR-4bbP3ieLpen-1ETROeRgn5GEsyzEtlXmAXjzp7b",
+      "method": "estimate_swap_out",
+      "stack": [
+        {
+          "type": "slice",
+          "value": "te6cckEBAQEAJAAAQxALETqZS1AkoWcZ9pE5Mo63WVlsOKJfWQKLFG/s3DYh3+iNJO1L"
+        },
+        {
+          "type": "num",
+          "value": "4975000"
+        }
+      ]
+    },
+    "response": {
+      "exit_code": -13,
+      "stack": [
+        {
+          "type": "cell",
+          "value": "te6cckEBAQEAJAAAQxALETqZS1AkoWcZ9pE5Mo63WVlsOKJfWQKLFG/s3DYh3+iNJO1L"
+        },
+        {
+          "type": "num",
+          "value": "0x4be998"
+        },
+        {
+          "type": "num",
+          "value": "0x11462"
+        }
+      ]
+    }
+  },
+  {
+    "request": {
+      "address": "EQD3bQSyjx6jhY5qdwpbn41KGVIKw0TQYCH9mpO1Q-BuDJ8O",
+      "method": "estimate_swap_out",
+      "stack": [
+        {
+          "type": "slice",
+          "value": "te6cckEBAQEAJAAAQxALETqZS1AkoWcZ9pE5Mo63WVlsOKJfWQKLFG/s3DYh3+iNJO1L"
+        },
+        {
+          "type": "num",
+          "value": "4975000"
+        }
+      ]
+    },
+    "response": {
+      "exit_code": -13,
+      "stack": [
+        {
+          "type": "cell",
+          "value": "te6cckEBAQEAJAAAQxALETqZS1AkoWcZ9pE5Mo63WVlsOKJfWQKLFG/s3DYh3+iNJO1L"
+        },
+        {
+          "type": "num",
+          "value": "0x4be998"
+        },
+        {
+          "type": "num",
+          "value": "0x11462"
+        }
+      ]
+    }
+  },
+  {
+    "request": {
+      "address": "EQAy51t52BFiG4_yIj3bTLmmlQWoF9Gxum652dgZwRFQjDE8",
+      "method": "estimate_swap_out",
+      "stack": [
+        {
+          "type": "slice",
+          "value": "te6cckEBAQEAAwAAAQiFl+L/"
+        },
+        {
+          "type": "num",
+          "value": "3628801923"
+        }
+      ]
+    },
+    "response": {
+      "exit_code": -13,
+      "stack": [
+        {
+          "type": "cell",
+          "value": "te6cckEBAQEAAwAAAQiFl+L/"
+        },
+        {
+          "type": "num",
+          "value": "0xd84b1f83"
+        },
+        {
+          "type": "num",
+          "value": "0x11462"
+        }
+      ]
+    }
+  }
+]

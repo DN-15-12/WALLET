@@ -1,0 +1,6 @@
+mod chain;
+mod decode;
+mod error;
+
+pub use chain::ChainTransactionSigner;
+pub use decode::decode_private_key;

@@ -1,0 +1,44 @@
+[package]
+name = "wallet-ui"
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+description = "DNWALLET frontend (Dioxus, Android + Desktop) on top of GemWallet Core (gemstone)"
+
+[dependencies]
+dioxus = { workspace = true, features = ["router"] }
+gemstone = { workspace = true }
+gem_keystore = { workspace = true }
+primitives = { workspace = true }
+gem_api = { workspace = true }
+block_explorers = { workspace = true }
+number_formatter = { workspace = true }
+zeroize = { workspace = true }
+num-bigint = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+async-trait = { workspace = true }
+ureq = { workspace = true }
+qrcode = { workspace = true }
+webbrowser = { workspace = true }
+# `time`: timer splash & auto-dismiss toast. `rt`: spawn_blocking untuk pekerjaan berat
+# (derivasi kunci Argon2id saat membuat wallet). Runtime tokio disediakan oleh renderer
+# desktop/mobile Dioxus (fitur `tokio_runtime`, aktif secara default).
+tokio = { version = "1", default-features = false, features = ["rt", "time"] }
+
+# Direktori data aplikasi pada Linux / Windows / macOS.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+dirs = "6"
+
+# Direktori data privat aplikasi pada Android (Context.getFilesDir via JNI).
+# Versi disamakan dengan yang dipakai dioxus-desktop 0.7.x agar tidak terjadi duplikasi.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+ndk-context = "0.1.1"
+
+[features]
+default = ["desktop"]
+# `dx` (0.7.x) menambahkan `desktop` otomatis untuk Linux/Windows/macOS dan `mobile`
+# untuk Android/iOS, sambil selalu memakai --no-default-features.
+desktop = ["dioxus/desktop"]
+mobile = ["dioxus/mobile"]

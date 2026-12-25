@@ -1,0 +1,223 @@
+use std::error::Error;
+
+use gem_client::{Client, ClientExt};
+use primitives::chain::Chain;
+use primitives::unix_timestamp;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::SIMULATION_MAX_GAS_AMOUNT;
+use crate::models::{
+    Account, Block, BlockHeader, DelegationPoolStake, GasFee, Ledger, Resource, RewardRate, SimulateTransactionQuery, SponsoredSimulationSignature, Transaction, TransactionPayload, TransactionResponse, TransactionSimulation, ValidatorSet,
+    ViewRequest,
+};
+use crate::rpc::target::AptosTarget;
+
+#[derive(Debug)]
+pub struct AptosClient<C: Client> {
+    client: C,
+    pub chain: Chain,
+    pub(crate) archive: Option<Box<AptosClient<C>>>,
+}
+
+impl<C: Client> AptosClient<C> {
+    pub fn new(client: C) -> Self {
+        Self { client, chain: Chain::Aptos, archive: None }
+    }
+
+    pub fn with_archive(self, archive: C) -> Self {
+        Self {
+            archive: Some(Box::new(Self::new(archive))),
+            ..self
+        }
+    }
+
+    pub fn get_chain(&self) -> Chain {
+        self.chain
+    }
+
+    pub async fn view<R: DeserializeOwned + Send>(&self, request: ViewRequest) -> Result<R, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.post(AptosTarget::View, &request).await?)
+    }
+
+    pub async fn get_ledger(&self) -> Result<Ledger, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AptosTarget::GetLedger).await?)
+    }
+
+    pub async fn get_block_transactions(&self, block_number: u64) -> Result<Block, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AptosTarget::GetBlock { height: block_number }).await?)
+    }
+
+    pub async fn get_block_header(&self, height: u64) -> Result<BlockHeader, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AptosTarget::GetBlockHeader { height }).await?)
+    }
+
+    pub async fn get_transactions(&self, start: u64, limit: u64) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AptosTarget::GetTransactions { start, limit }).await?)
+    }
+
+    pub async fn get_transactions_by_address(&self, address: String) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AptosTarget::GetAccountTransactions { address }).await?)
+    }
+
+    pub async fn get_account_resource<T: Serialize + DeserializeOwned + Send>(&self, address: String, resource: &str) -> Result<Resource<T>, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AptosTarget::GetAccountResource { address, resource: resource.to_string() }).await?)
+    }
+
+    pub async fn get_account_balance(&self, address: &str, asset_type: &str) -> Result<u64, Box<dyn Error + Send + Sync>> {
+        Ok(self
+            .client
+            .get(AptosTarget::GetAccountBalance {
+                address: address.to_string(),
+                asset_type: asset_type.to_string(),
+            })
+            .await?)
+    }
+
+    pub async fn get_account(&self, address: &str) -> Result<Account, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AptosTarget::GetAccount { address: address.to_string() }).await?)
+    }
+
+    pub async fn submit_transaction(&self, transaction: Vec<u8>) -> Result<TransactionResponse, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.post(AptosTarget::SubmitTransaction, &transaction).await?)
+    }
+
+    pub async fn get_transaction_by_hash(&self, hash: &str) -> Result<Transaction, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AptosTarget::GetTransaction { hash: hash.to_string() }).await?)
+    }
+
+    pub async fn get_gas_price(&self) -> Result<GasFee, Box<dyn Error + Send + Sync>> {
+        Ok(self.client.get(AptosTarget::GetGasPrice).await?)
+    }
+
+    pub async fn simulate_transaction(&self, sender: &str, sequence: u64, payload: TransactionPayload, gas_price: &str) -> Result<Vec<Transaction>, Box<dyn Error + Send + Sync>> {
+        let expiration = unix_timestamp() + 1_000_000;
+        let query = SimulateTransactionQuery {
+            estimate_max_gas_amount: false,
+            estimate_gas_unit_price: false,
+            estimate_prioritized_gas_unit_price: false,
+        };
+        let simulation = TransactionSimulation {
+            expiration_timestamp_secs: expiration.to_string(),
+            gas_unit_price: gas_price.to_string(),
+            max_gas_amount: SIMULATION_MAX_GAS_AMOUNT.to_string(),
+            payload,
+            sender: sender.to_string(),
+            sequence_number: sequence.to_string(),
+            signature: SponsoredSimulationSignature::unsigned(),
+        };
+
+        Ok(self.client.post(AptosTarget::SimulateTransaction { query }, &simulation).await?)
+    }
+
+    pub async fn get_validator_set(&self) -> Result<Resource<ValidatorSet>, Box<dyn Error + Send + Sync>> {
+        self.get_account_resource("0x1".to_string(), "0x1::stake::ValidatorSet").await
+    }
+
+    pub async fn get_reward_rate(&self) -> Result<RewardRate, Box<dyn Error + Send + Sync>> {
+        self.view(ViewRequest::reward_rate()).await
+    }
+
+    pub async fn get_delegation_pool_stake(&self, pool_address: &str, delegator_address: &str) -> Result<DelegationPoolStake, Box<dyn Error + Send + Sync>> {
+        self.view(ViewRequest::delegation_pool_stake(pool_address, delegator_address)).await
+    }
+
+    pub async fn get_operator_commission_percentage(&self, pool_address: &str) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
+        self.view(ViewRequest::operator_commission_percentage(pool_address)).await
+    }
+
+    pub async fn get_stake_lockup_secs(&self, pool_address: &str) -> Result<Vec<String>, Box<dyn Error + Send + Sync>> {
+        self.view(ViewRequest::stake_lockup_secs(pool_address)).await
+    }
+}
+
+#[cfg(feature = "rpc")]
+mod chain_trait_impls {
+    use super::*;
+    use async_trait::async_trait;
+    use chain_traits::{ChainAccount, ChainPerpetual};
+
+    #[async_trait]
+    impl<C: Client> ChainAccount for AptosClient<C> {}
+
+    #[async_trait]
+    impl<C: Client> ChainPerpetual for AptosClient<C> {}
+}
+
+#[cfg(test)]
+mod tests {
+    use gem_client::testkit::MockClient;
+    use gem_client::{CONTENT_TYPE, ContentType};
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::signer::build_transfer_transaction_payload;
+
+    #[tokio::test]
+    async fn test_submit_transaction() {
+        let client = AptosClient::new(MockClient::new().with_post_with_headers(|path, body, headers| {
+            assert_eq!(path, "/v1/transactions");
+            assert_eq!(body, [1, 2, 3]);
+            assert_eq!(headers.get(CONTENT_TYPE).map(String::as_str), Some(ContentType::ApplicationAptosBcs.as_str()));
+            Ok(br#"{"hash":"0xhash"}"#.to_vec())
+        }));
+        let response = client.submit_transaction(vec![1, 2, 3]).await.unwrap();
+        assert_eq!(
+            response,
+            TransactionResponse {
+                hash: Some("0xhash".to_string()),
+                message: None,
+                error_code: None,
+                vm_error_code: None,
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn test_gas_is_measured_as_a_sponsored_transaction_so_an_unfunded_sender_still_gets_a_fee() {
+        let payload = TransactionPayload::from(build_transfer_transaction_payload("0x2", "1"));
+        let client = AptosClient::new(MockClient::new().with_post(|path, body| {
+            assert_eq!(path, "/v1/transactions/simulate?estimate_max_gas_amount=false&estimate_gas_unit_price=false&estimate_prioritized_gas_unit_price=false");
+            let request = serde_json::from_slice::<Value>(body).unwrap();
+            assert_eq!(request["max_gas_amount"], json!(SIMULATION_MAX_GAS_AMOUNT.to_string()));
+            assert_eq!(request["signature"]["type"], json!("fee_payer_signature"));
+            assert_eq!(request["signature"]["fee_payer_address"], json!("0x0"));
+            Ok(br#"[{"success":true,"vm_status":"Executed successfully","gas_used":"5075"}]"#.to_vec())
+        }));
+
+        let simulation = client.simulate_transaction("0x1", 0, payload, "100").await.unwrap();
+
+        assert_eq!(simulation.iter().map(|transaction| transaction.gas_used).collect::<Vec<_>>(), vec![Some(5075)]);
+    }
+
+    #[tokio::test]
+    async fn test_get_delegation_pool_stake() {
+        let client = AptosClient::new(MockClient::new().with_post(|path, body| {
+            assert_eq!(path, "/v1/view");
+            assert_eq!(
+                serde_json::from_slice::<Value>(body).unwrap(),
+                json!({"function": "0x1::delegation_pool::get_stake", "type_arguments": [], "arguments": ["0xpool", "0xdelegator"]})
+            );
+            Ok(br#"["1000","200","30"]"#.to_vec())
+        }));
+        let stake = client.get_delegation_pool_stake("0xpool", "0xdelegator").await.unwrap();
+        assert_eq!(stake, DelegationPoolStake::mock(1000, 200, 30));
+    }
+
+    #[tokio::test]
+    async fn test_get_reward_rate() {
+        let client = AptosClient::new(MockClient::new().with_post(|path, body| {
+            assert_eq!(path, "/v1/view");
+            assert_eq!(serde_json::from_slice::<Value>(body).unwrap(), json!({"function": "0x1::staking_config::reward_rate", "type_arguments": [], "arguments": []}));
+            Ok(br#"["999999","168461538461"]"#.to_vec())
+        }));
+        let reward_rate = client.get_reward_rate().await.unwrap();
+        assert_eq!(
+            reward_rate,
+            RewardRate {
+                numerator: 999999,
+                denominator: 168461538461
+            }
+        );
+    }
+}

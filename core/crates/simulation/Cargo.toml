@@ -1,0 +1,18 @@
+[package]
+name = "simulation"
+version = { workspace = true }
+edition = { workspace = true }
+
+[dependencies]
+primitives = { path = "../primitives" }
+gem_evm = { path = "../gem_evm", features = ["rpc"] }
+gem_client = { path = "../gem_client" }
+
+alloy-sol-types = { workspace = true }
+num-bigint = { workspace = true }
+strum = { workspace = true }
+
+[dev-dependencies]
+alloy-primitives = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -1,0 +1,28 @@
+[package]
+name = "nft"
+version = { workspace = true }
+edition = { workspace = true }
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+reqwest = { workspace = true }
+futures.workspace = true
+async-trait = { workspace = true }
+strum = { workspace = true }
+
+primitives = { path = "../primitives" }
+alchemy = { path = "../alchemy", features = ["nft"] }
+blockscout = { path = "../blockscout" }
+gem_client = { path = "../gem_client" }
+gem_reqwest = { path = "../gem_reqwest" }
+gem_evm = { path = "../gem_evm" }
+gem_ton = { path = "../gem_ton", features = ["rpc"] }
+settings = { path = "../settings" }
+
+[dev-dependencies]
+tokio = { workspace = true }
+gem_ton = { path = "../gem_ton", features = ["rpc"] }
+
+[features]
+nft_integration_tests = []

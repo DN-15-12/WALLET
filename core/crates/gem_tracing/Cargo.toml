@@ -1,0 +1,7 @@
+[package]
+name = "gem_tracing"
+version = { workspace = true }
+edition = { workspace = true }
+
+[dependencies]
+date_time = { path = "../date_time" }

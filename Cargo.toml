@@ -1,0 +1,42 @@
+# Root workspace DnWallet (terpisah dari workspace GemWallet Core).
+#
+# `core/` memiliki [workspace] sendiri dan TIDAK boleh menjadi anggota workspace ini.
+# Cargo otomatis menjadikan path-dependency di dalam direktori workspace sebagai anggota,
+# sehingga `core` harus di-`exclude` agar tidak terjadi "multiple workspace roots".
+[workspace]
+resolver = "3"
+members = ["wallet-ui"]
+exclude = ["core"]
+
+# Diwariskan oleh `wallet-ui` melalui `version/edition/license = { workspace = true }`.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+# Fitur renderer (`desktop` / `mobile`) sengaja TIDAK diaktifkan di sini. `dx` memilih
+# `desktop` untuk Linux/Windows dan `mobile` untuk Android dari fitur milik `wallet-ui`;
+# mengunci `desktop` di workspace akan bentrok dengan target Android.
+dioxus = { version = "0.7" }
+gemstone = { path = "core/gemstone" }
+# Crate Core lain yang tipenya muncul di API gemstone (Chain) atau dipakai langsung
+# (pembangkit mnemonic). Keduanya sudah menjadi dependensi gemstone, jadi tidak menambah
+# biaya kompilasi baru. Hanya dibaca, tidak diubah.
+gem_keystore = { path = "core/crates/gem_keystore" }
+primitives = { path = "core/crates/primitives" }
+gem_api = { path = "core/crates/gem_api" }
+block_explorers = { path = "core/crates/block_explorers" }
+number_formatter = { path = "core/crates/number_formatter" }
+zeroize = "1"
+# Versi harus sama dengan yang dipakai Core agar tipe BigUint cocok.
+num-bigint = "0.5.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+async-trait = "0.1"
+# HTTP untuk RPC Core. Dipilih `ureq` + webpki-roots (sertifikat akar tertanam) karena
+# reqwest 0.13 memakai rustls-platform-verifier yang butuh inisialisasi JNI khusus di Android.
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
+# Membuka tautan di browser sistem (desktop dan Android).
+webbrowser = "1.2"

@@ -1,0 +1,41 @@
+use gem_ton::address::Address;
+use gem_ton::models::TokenInfo;
+use primitives::Address as _;
+
+const VERIFIED_MARKETPLACES: &[&str] = &["getgems.io"];
+const VERIFIED_COLLECTIONS: &[&str] = &[
+    "EQCA14o1-VWhS2efqoh_9M1b_A9DtKTuoqfmkn83AbJzwnPi",
+    "EQC3dNlesgVD8YbAazcauIrXBPfiVhMMr5YYk2in0Mtsz0Bz",
+    "EQAOQdwdw8kGftJCSFgOErM1mBjYPe4DBPq8-AhF6vr9si5N",
+];
+
+pub fn is_verified(address: &Address, info: &TokenInfo) -> bool {
+    is_verified_collection(address) || is_verified_marketplace(info.extra.as_ref().and_then(|extra| extra.marketplace.as_deref()))
+}
+
+fn is_verified_collection(address: &Address) -> bool {
+    VERIFIED_COLLECTIONS.contains(&address.encode().as_str())
+}
+
+fn is_verified_marketplace(marketplace: Option<&str>) -> bool {
+    match marketplace {
+        Some(marketplace) => VERIFIED_MARKETPLACES.contains(&marketplace),
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_is_verified() {
+        let address = Address::try_parse_hex("0:80D78A35F955A14B679FAA887FF4CD5BFC0F43B4A4EEA2A7E6927F3701B273C2").unwrap();
+        let info = TokenInfo::mock_with_marketplace(None);
+        assert!(is_verified(&address, &info));
+
+        let other = Address::try_parse_hex("0:0000000000000000000000000000000000000000000000000000000000000000").unwrap();
+        assert!(is_verified(&other, &TokenInfo::mock_with_marketplace(Some("getgems.io"))));
+        assert!(!is_verified(&other, &TokenInfo::mock_with_marketplace(Some("other.io"))));
+    }
+}

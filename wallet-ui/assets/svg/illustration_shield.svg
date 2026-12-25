@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+<defs>
+<radialGradient id="dnSGlow" cx="120" cy="120" r="110" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#06B6D4" stop-opacity=".35"/><stop offset="1" stop-color="#6366F1" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="dnSBody" x1="60" y1="30" x2="180" y2="200" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#38BDF8"/><stop offset=".55" stop-color="#3B82F6"/><stop offset="1" stop-color="#4338CA"/>
+</linearGradient>
+<linearGradient id="dnSInner" x1="120" y1="50" x2="120" y2="190" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#60A5FA"/><stop offset="1" stop-color="#2563EB"/>
+</linearGradient>
+</defs>
+<circle cx="120" cy="120" r="110" fill="url(#dnSGlow)"/>
+<path d="M120 22L48 48V108C48 154 78 192 120 214C162 192 192 154 192 108V48Z" fill="url(#dnSBody)"/>
+<path d="M120 36L60 58V108C60 147 85 180 120 199C155 180 180 147 180 108V58Z" fill="url(#dnSInner)"/>
+<path d="M120 36L60 58V108C60 147 85 180 120 199Z" fill="#fff" fill-opacity=".10"/>
+<path d="M120 22L48 48V108C48 154 78 192 120 214C162 192 192 154 192 108V48Z" stroke="#BAE6FD" stroke-opacity=".5" stroke-width="1.5"/>
+<path d="M88 118L112 142L156 94" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="120" cy="226" rx="58" ry="6" fill="#000" fill-opacity=".35"/>
+</svg>

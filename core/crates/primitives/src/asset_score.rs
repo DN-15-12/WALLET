@@ -1,0 +1,66 @@
+use model_derive::Model;
+use serde::{Deserialize, Serialize};
+use strum::EnumIter;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Model)]
+#[model(swift = "Equatable, Sendable")]
+pub struct AssetScore {
+    pub rank: i32,
+    #[model(skip)]
+    #[serde(rename = "type")]
+    pub rank_type: AssetRank,
+}
+
+impl AssetScore {
+    pub fn new(rank: i32) -> Self {
+        let rank_type = AssetRank::from_rank(rank);
+        Self { rank, rank_type }
+    }
+}
+
+impl Default for AssetScore {
+    fn default() -> Self {
+        Self::new(15)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, EnumIter, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum AssetRank {
+    High,
+    Medium,
+    Low,
+    Trivial,
+    Inactive,
+    Abandoned,
+    Suspended,
+    Migrated,
+    Deprecated,
+    Spam,
+    Fraudulent,
+    Unknown,
+}
+
+impl AssetRank {
+    pub fn threshold(&self) -> i32 {
+        match self {
+            AssetRank::High => 100,
+            AssetRank::Medium => 50,
+            AssetRank::Low => 25,
+            AssetRank::Trivial => 15,
+            AssetRank::Unknown => 0,
+            AssetRank::Inactive => -2,
+            AssetRank::Abandoned => -5,
+            AssetRank::Suspended => -8,
+            AssetRank::Migrated => -10,
+            AssetRank::Deprecated => -12,
+            AssetRank::Spam => -15,
+            AssetRank::Fraudulent => -20,
+        }
+    }
+
+    pub fn from_rank(rank: i32) -> Self {
+        use strum::IntoEnumIterator;
+        AssetRank::iter().find(|variant| rank >= variant.threshold()).unwrap_or(AssetRank::Unknown)
+    }
+}

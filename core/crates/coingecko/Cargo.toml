@@ -1,0 +1,17 @@
+[package]
+name = "coingecko"
+edition = { workspace = true }
+version = { workspace = true }
+
+[features]
+
+[dependencies]
+serde = { workspace = true }
+chain_primitives = { path = "../chain_primitives" }
+primitives = { path = "../primitives" }
+gem_client = { path = "../gem_client" }
+gem_reqwest = { path = "../gem_reqwest" }
+reqwest = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

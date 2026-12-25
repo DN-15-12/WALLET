@@ -1,0 +1,14 @@
+[package]
+name = "jupiter"
+edition = { workspace = true }
+version = { workspace = true }
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+gem_client = { path = "../gem_client" }
+gem_reqwest = { path = "../gem_reqwest" }
+reqwest = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

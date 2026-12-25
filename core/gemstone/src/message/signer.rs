@@ -1,0 +1,611 @@
+use gem_encoding::{decode_base58, encode_base64};
+use gem_evm::eip712::hash_typed_data;
+use gem_evm::message::eip191_hash_message;
+use gem_evm::siwe::SiweMessage;
+use gem_solana::{signer::SolanaChainSigner, siws::SiwsMessage};
+use gem_sui::{signer as sui_signer, types::personal_message_signing_digest};
+use gem_ton::address::Address as TonAddress;
+use gem_ton::signer::{TonSignDataResponse, TonSignMessageData, TonSignResult, TonSigner};
+use primitives::hex::encode_with_0x;
+use primitives::unix_seconds;
+use signer::Signer;
+
+use super::{
+    eip712::GemEIP712Message,
+    payload::{MessagePayloadFields, MessageReview},
+    sign_type::{MessageType, SignMessage},
+};
+use crate::{GemstoneError, keystore::GemKeystore};
+use gem_tron::signer::tron_hash_message;
+use gem_wallet_connect::SignDigestType;
+use primitives::{BlockExplorerLink, Chain, ChainSigner, SimulationPayloadField};
+use std::sync::Arc;
+use zeroize::Zeroizing;
+
+#[derive(Debug)]
+pub struct MessageSigner {
+    pub message: SignMessage,
+    timestamp: u64,
+}
+
+impl MessageSigner {
+    pub fn new(message: SignMessage) -> Self {
+        let timestamp = unix_seconds().unwrap_or(0);
+        Self { message, timestamp }
+    }
+
+    pub fn review(&self, simulation_payload: Vec<SimulationPayloadField>, address_url: impl Fn(Chain, String) -> BlockExplorerLink) -> MessageReview {
+        let text = self.plain_preview();
+        match self.payload_fields(simulation_payload) {
+            Some(fields) => fields.review(text, self.message.chain, address_url),
+            None => MessageReview {
+                title: MessageType::Text.title(),
+                text,
+                primary: vec![],
+                secondary: vec![],
+            },
+        }
+    }
+
+    fn payload_fields(&self, simulation_payload: Vec<SimulationPayloadField>) -> Option<MessagePayloadFields> {
+        match self.message.sign_type {
+            SignDigestType::Eip191 | SignDigestType::Siwe => self.siwe_payload_preview(simulation_payload),
+            SignDigestType::Eip712 => Some(self.eip712_message().ok()?.payload_preview(simulation_payload)),
+            SignDigestType::Base58 => self.siws_payload_preview(simulation_payload).ok().flatten(),
+            SignDigestType::SuiPersonal | SignDigestType::TonPersonal | SignDigestType::TronPersonal => None,
+        }
+    }
+
+    fn hash(&self) -> Result<Vec<u8>, GemstoneError> {
+        match &self.message.sign_type {
+            SignDigestType::SuiPersonal => personal_message_signing_digest(&self.message.data).map(|digest| digest.to_vec()).map_err(|error| GemstoneError::from(error.to_string())),
+            SignDigestType::TonPersonal => {
+                let string = self.data_as_utf8()?;
+                let ton_data = TonSignMessageData::from_bytes(string.as_bytes())?;
+                Ok(ton_data.hash(self.timestamp)?)
+            }
+            SignDigestType::TronPersonal => Ok(tron_hash_message(&self.message.data).to_vec()),
+            SignDigestType::Eip191 | SignDigestType::Siwe => Ok(eip191_hash_message(&self.message.data).to_vec()),
+            SignDigestType::Eip712 => {
+                let json = self.data_as_utf8()?;
+                let digest = hash_typed_data(&json)?;
+                Ok(digest.to_vec())
+            }
+            SignDigestType::Base58 => decode_base58(&self.message.data).map_err(|e| GemstoneError::from(e.to_string())),
+        }
+    }
+}
+
+impl MessageSigner {
+    pub fn sign_with_keystore(&self, keystore: Arc<GemKeystore>, keystore_id: String, password: Vec<u8>) -> Result<String, GemstoneError> {
+        let private_key = keystore.signing_key(&keystore_id, self.message.chain, password)?;
+        self.sign(private_key)
+    }
+
+    pub fn plain_preview(&self) -> String {
+        match self.message.sign_type {
+            SignDigestType::SuiPersonal | SignDigestType::Eip191 | SignDigestType::Siwe | SignDigestType::TronPersonal => self.data_as_utf8_or_hex(),
+            SignDigestType::Base58 => String::from_utf8_lossy(&decode_base58(&self.message.data).unwrap_or_default()).to_string(),
+            SignDigestType::TonPersonal => match TonSignMessageData::from_bytes(&self.message.data) {
+                Ok(ton_data) => ton_data.payload.data().to_string(),
+                Err(_) => self.data_as_utf8_or_hex(),
+            },
+            SignDigestType::Eip712 => {
+                let value: serde_json::Value = serde_json::from_slice(&self.message.data).unwrap_or_default();
+                serde_json::to_string_pretty(&value).unwrap_or_default()
+            }
+        }
+    }
+}
+
+impl MessageSigner {
+    pub fn sign(&self, private_key: Zeroizing<Vec<u8>>) -> Result<String, GemstoneError> {
+        match &self.message.sign_type {
+            SignDigestType::SuiPersonal => {
+                let hash = self.hash()?;
+                sui_signer::sign_digest(&hash, &private_key).map_err(GemstoneError::from)
+            }
+            SignDigestType::TonPersonal => {
+                let result = TonSigner::new(&private_key)?.sign_personal(&self.message.data, self.timestamp)?;
+                self.get_ton_result(&result)
+            }
+            SignDigestType::Eip191 | SignDigestType::Eip712 | SignDigestType::Siwe | SignDigestType::TronPersonal => {
+                let hash = self.hash()?;
+                let signature = Signer::sign_ethereum_digest(&hash, &private_key)?;
+                Ok(encode_with_0x(&signature))
+            }
+            SignDigestType::Base58 => {
+                if self.message.chain != Chain::Solana {
+                    return Err(GemstoneError::from(format!("Base58 sign message is not supported for {:?}", self.message.chain)));
+                }
+                let message = self.hash()?;
+                SolanaChainSigner.sign_message(&message, private_key.as_slice()).map_err(GemstoneError::from)
+            }
+        }
+    }
+
+    fn data_as_utf8(&self) -> Result<String, GemstoneError> {
+        Ok(String::from_utf8(self.message.data.clone())?)
+    }
+
+    fn data_as_utf8_or_hex(&self) -> String {
+        String::from_utf8(self.message.data.clone()).unwrap_or_else(|_| encode_with_0x(&self.message.data))
+    }
+
+    fn eip712_message(&self) -> Result<GemEIP712Message, GemstoneError> {
+        let string = self.data_as_utf8()?;
+        if string.is_empty() {
+            return Err(GemstoneError::from("Empty EIP712 message string"));
+        }
+        GemEIP712Message::from_json(&string).map_err(|e| GemstoneError::from(format!("Invalid EIP712 message: {e}")))
+    }
+
+    fn siwe_payload_preview(&self, simulation_payload: Vec<SimulationPayloadField>) -> Option<MessagePayloadFields> {
+        let string = String::from_utf8(self.message.data.clone()).ok()?;
+        let message = SiweMessage::try_parse(&string)?;
+        Some(MessagePayloadFields::from_siwe(&message, simulation_payload))
+    }
+
+    fn siws_payload_preview(&self, simulation_payload: Vec<SimulationPayloadField>) -> Result<Option<MessagePayloadFields>, GemstoneError> {
+        let Ok(string) = String::from_utf8(self.hash()?) else {
+            return Ok(None);
+        };
+        Ok(SiwsMessage::parse(&string).map_err(GemstoneError::from)?.map(|message| MessagePayloadFields::from_siws(&message, simulation_payload)))
+    }
+
+    fn get_ton_result(&self, result: &TonSignResult) -> Result<String, GemstoneError> {
+        let string = self.data_as_utf8()?;
+        let data = TonSignMessageData::from_bytes(string.as_bytes())?;
+        let raw_address = TonAddress::parse(&data.address).map_err(|_| GemstoneError::from("Invalid TON address"))?.encode_raw();
+
+        let response = TonSignDataResponse {
+            signature: encode_base64(&result.signature),
+            address: raw_address,
+            timestamp: result.timestamp,
+            domain: data.domain,
+            payload: data.payload,
+        };
+
+        serde_json::to_string(&response).map_err(|e| GemstoneError::from(e.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::message::eip712::{GemEIP712Section, GemEIP712Value};
+    use crate::models::list::GemListRow;
+    use crate::services::localization::GemLocalizedText;
+    use gem_encoding::encode_base58;
+    use gem_evm::EIP712Domain;
+    use gem_evm::signer::EvmChainSigner;
+    use primitives::hex;
+    use primitives::testkit::signer_mock::TEST_PRIVATE_KEY;
+    use primitives::{Address, SimulationPayloadFieldType};
+    use signer::Ed25519KeyPair;
+
+    fn explorer_link(chain: Chain, address: String) -> BlockExplorerLink {
+        BlockExplorerLink {
+            name: "Explorer".to_string(),
+            link: format!("https://explorer.test/{chain}/{address}"),
+        }
+    }
+
+    #[test]
+    fn test_eip712_chain_signer_matches_message_signer() {
+        let json = include_str!("./test/eip712_seaport.json");
+        let via_chain_signer = EvmChainSigner.sign_message(json.as_bytes(), &TEST_PRIVATE_KEY).unwrap();
+        let via_message_signer = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Eip712,
+            data: json.as_bytes().to_vec(),
+        })
+        .sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec()))
+        .unwrap();
+        assert_eq!(via_chain_signer, via_message_signer);
+    }
+
+    #[test]
+    fn test_eip191() {
+        let data = b"hello world".to_vec();
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Eip191,
+            data,
+        });
+        assert_eq!(decoder.plain_preview(), "hello world");
+
+        let hash = decoder.hash().unwrap();
+        assert_eq!(encode_with_0x(&hash), "0xd9eba16ed0ecae432b71fe008c98cc872bb4cc214d3220a36f365326cf807d68");
+    }
+
+    #[test]
+    fn test_eip191_hex_value() {
+        // 0x74657374 corresponds to "test" in UTF-8
+        let data = hex::decode("74657374").expect("Invalid hex string");
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Eip191,
+            data,
+        });
+        assert_eq!(decoder.plain_preview(), "test");
+    }
+
+    #[test]
+    fn test_eip191_non_utf8_hex_value() {
+        // 0xdeadbeef is not valid UTF-8
+        let data = hex::decode("deadbeef").expect("Invalid hex string");
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Eip191,
+            data,
+        });
+        assert_eq!(decoder.plain_preview(), "0xdeadbeef");
+    }
+
+    #[test]
+    fn test_eip191_plain_preview_for_siwe() {
+        let message = r#"thepoc.xyz wants you to sign in with your Ethereum account:
+0xBA4D1d35bCe0e8F28E5a3403e7a0b996c5d50AC4
+
+Sign in with different chain ID
+
+URI: https://thepoc.xyz
+Version: 1
+Chain ID: 137
+Nonce: byjof9dwrao97skautdxhb
+Issued At: 2026-03-09T15:48:34.458Z"#;
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Eip191,
+            data: message.as_bytes().to_vec(),
+        });
+
+        assert_eq!(decoder.plain_preview(), message);
+    }
+
+    #[test]
+    fn test_sui_personal_message_hash() {
+        let data = b"Hello, world!".to_vec();
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Sui,
+            sign_type: SignDigestType::SuiPersonal,
+            data,
+        });
+
+        assert_eq!(hex::encode(decoder.hash().unwrap()), "b3a82fa7909fb9c9add005616e4024f8bc85a484a5623d44762db301cb2ad2d3");
+    }
+
+    #[test]
+    fn test_base58() {
+        let message = "X3CUgCGzyn43DTAbUKnTMDzcGWMooJT2hPSZinjfN1QUgVNYYfeoJ5zg6i4Nd5coKGUrNpEYVoD";
+        let data = message.as_bytes().to_vec();
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Solana,
+            sign_type: SignDigestType::Base58,
+            data,
+        });
+
+        assert_eq!(decoder.plain_preview(), "This is an example message to be signed - 1747125759060");
+        let hash = decoder.hash().unwrap();
+
+        assert_eq!(hex::encode(&hash), "5468697320697320616e206578616d706c65206d65737361676520746f206265207369676e6564202d2031373437313235373539303630");
+
+        assert_eq!(decoder.payload_fields(vec![]), None);
+    }
+
+    #[test]
+    fn test_siws_preview_preserves_signed_message() {
+        let key_pair = Ed25519KeyPair::from_private_key(&TEST_PRIVATE_KEY).unwrap();
+        let message = include_str!("../../../crates/gem_solana/testdata/siws_sign_in.txt");
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Solana,
+            sign_type: SignDigestType::Base58,
+            data: encode_base58(message.as_bytes()).into_bytes(),
+        });
+
+        assert_eq!(decoder.plain_preview(), message);
+        assert_eq!(decoder.hash().unwrap(), message.as_bytes());
+        assert_eq!(decoder.review(vec![], explorer_link).title, GemLocalizedText::SignInWith { chain: Chain::Solana });
+        assert_eq!(decoder.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec())).unwrap(), encode_base58(key_pair.sign(message.as_bytes())),);
+    }
+
+    #[test]
+    fn test_siws_payload_preview_rejects_malformed_message() {
+        let message = format!("{}\nUnknown: hidden field", include_str!("../../../crates/gem_solana/testdata/siws_sign_in.txt"));
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Solana,
+            sign_type: SignDigestType::Base58,
+            data: encode_base58(message.as_bytes()).into_bytes(),
+        });
+
+        assert!(decoder.siws_payload_preview(vec![]).is_err());
+        assert_eq!(decoder.plain_preview(), message);
+        assert_eq!(decoder.hash().unwrap(), message.as_bytes());
+    }
+
+    #[test]
+    fn test_base58_sign_rejects_non_solana_chain() {
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Base58,
+            data: b"hello".to_vec(),
+        });
+
+        assert_eq!(decoder.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec())).unwrap_err().to_string(), "Base58 sign message is not supported for ethereum");
+    }
+
+    #[test]
+    fn test_eip712_hash() {
+        let json_str = include_str!("./test/eip712_seaport.json");
+        let hash = hash_typed_data(json_str).unwrap();
+
+        assert_eq!(hex::encode(hash), "0b8aa9f3712df0034bc29fe5b24dd88cfdba02c7f499856ab24632e2969709a8",);
+
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Eip712,
+            data: json_str.as_bytes().to_vec(),
+        });
+        assert_eq!(
+            decoder.eip712_message().unwrap(),
+            GemEIP712Message {
+                domain: EIP712Domain {
+                    name: Some("Seaport".to_string()),
+                    version: Some("1.1".to_string()),
+                    chain_id: Some(1),
+                    verifying_contract: Some("0x00000000006c3852cbEf3e08E8dF289169EdE581".to_string()),
+                },
+                message: vec![GemEIP712Section {
+                    name: "OrderComponents".to_string(),
+                    values: vec![
+                        GemEIP712Value {
+                            name: "offerer".to_string(),
+                            value: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266".to_string(),
+                            value_type: SimulationPayloadFieldType::Address,
+                        },
+                        GemEIP712Value {
+                            name: "zone".to_string(),
+                            value: "0x004C00500000aD104D7DBd00e3ae0A5C00560C00".to_string(),
+                            value_type: SimulationPayloadFieldType::Address,
+                        },
+                        GemEIP712Value {
+                            name: "offer.token".to_string(),
+                            value: "0xA604060890923Ff400e8c6f5290461A83AEDACec".to_string(),
+                            value_type: SimulationPayloadFieldType::Address,
+                        },
+                        GemEIP712Value {
+                            name: "startTime".to_string(),
+                            value: "1658645591".to_string(),
+                            value_type: SimulationPayloadFieldType::Text,
+                        },
+                        GemEIP712Value {
+                            name: "endTime".to_string(),
+                            value: "1659250386".to_string(),
+                            value_type: SimulationPayloadFieldType::Text,
+                        },
+                        GemEIP712Value {
+                            name: "zoneHash".to_string(),
+                            value: "0x0000000000000000000000000000000000000000000000000000000000000000".to_string(),
+                            value_type: SimulationPayloadFieldType::Text,
+                        },
+                        GemEIP712Value {
+                            name: "salt".to_string(),
+                            value: "16178208897136618".to_string(),
+                            value_type: SimulationPayloadFieldType::Text,
+                        },
+                        GemEIP712Value {
+                            name: "conduitKey".to_string(),
+                            value: "0x0000007b02230091a7ed01230072f7006a004d60a8d4e71d599b8104250f0000".to_string(),
+                            value_type: SimulationPayloadFieldType::Text,
+                        },
+                        GemEIP712Value {
+                            name: "counter".to_string(),
+                            value: "0".to_string(),
+                            value_type: SimulationPayloadFieldType::Text,
+                        },
+                    ],
+                }],
+            }
+        );
+    }
+
+    #[test]
+    fn test_eip712_hyperliquid_approve_agent_hash() {
+        let json_str = include_str!("../../../crates/gem_hypercore/testdata/hl_eip712_approve_agent.json");
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Eip712,
+            data: json_str.as_bytes().to_vec(),
+        });
+
+        let digest = decoder.hash().unwrap();
+        assert_eq!(hex::encode(digest), "480af9fd3cdc70c2f8a521388be13620d16a0f643d9cffdfbb65cd019cc27537");
+    }
+
+    #[test]
+    fn test_eip712_ploymarket_hash() {
+        let json_str = include_str!("./test/eip712_polymarket.json");
+
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Polygon,
+            sign_type: SignDigestType::Eip712,
+            data: json_str.as_bytes().to_vec(),
+        });
+        assert_eq!(
+            decoder.eip712_message().unwrap(),
+            GemEIP712Message {
+                domain: EIP712Domain {
+                    name: Some("ClobAuthDomain".to_string()),
+                    version: Some("1".to_string()),
+                    chain_id: Some(137),
+                    verifying_contract: None,
+                },
+                message: vec![GemEIP712Section {
+                    name: "ClobAuth".to_string(),
+                    values: vec![
+                        GemEIP712Value {
+                            name: "address".to_string(),
+                            value: "0x514BCb1F9AAbb904e6106Bd1052B66d2706dBbb7".to_string(),
+                            value_type: SimulationPayloadFieldType::Address,
+                        },
+                        GemEIP712Value {
+                            name: "timestamp".to_string(),
+                            value: "1752326774".to_string(),
+                            value_type: SimulationPayloadFieldType::Timestamp,
+                        },
+                        GemEIP712Value {
+                            name: "nonce".to_string(),
+                            value: "0".to_string(),
+                            value_type: SimulationPayloadFieldType::Text,
+                        },
+                        GemEIP712Value {
+                            name: "message".to_string(),
+                            value: "This message attests that I control the given wallet".to_string(),
+                            value_type: SimulationPayloadFieldType::Text,
+                        },
+                    ],
+                }],
+            }
+        );
+    }
+
+    #[test]
+    fn test_siwe_preview() {
+        let message = [
+            "login.xyz wants you to sign in with your Ethereum account:",
+            "0x6dD7802E6d44bE89a789C4bD60bD511B68F41c7c",
+            "",
+            "URI: https://login.xyz",
+            "Version: 1",
+            "Chain ID: 1",
+            "Nonce: 8hK9pX32",
+            "Issued At: 2024-04-01T12:00:00Z",
+        ]
+        .join("\n");
+
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Siwe,
+            data: message.as_bytes().to_vec(),
+        });
+
+        let review = decoder.review(vec![], explorer_link);
+        assert_eq!(review.title, GemLocalizedText::SignInWith { chain: Chain::Ethereum });
+        assert_eq!(review.text, message);
+    }
+
+    #[test]
+    fn test_siwe_review_keeps_sign_in_title_when_validation_fails() {
+        let message = [
+            "login.xyz wants you to sign in with your Ethereum account:",
+            "0x6dD7802E6d44bE89a789C4bD60bD511B68F41c7c",
+            "",
+            "URI: https://login.xyz",
+            "Version: 1",
+            "Chain ID: 137",
+            "Nonce: 8hK9pX32",
+            "Issued At: 2024-04-01T12:00:00Z",
+        ]
+        .join("\n");
+
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Siwe,
+            data: message.as_bytes().to_vec(),
+        });
+
+        let review = decoder.review(vec![], explorer_link);
+        assert_eq!(review.title, GemLocalizedText::SignInWith { chain: Chain::Ethereum });
+        assert_eq!(review.text, message);
+    }
+
+    #[test]
+    fn test_eip191_siwe_payload_preview_keeps_structured_fields_on_chain_mismatch() {
+        let message = [
+            "thepoc.xyz wants you to sign in with your Ethereum account:",
+            "0xBA4D1d35bCe0e8F28E5a3403e7a0b996c5d50AC4",
+            "",
+            "Sign in with different chain ID",
+            "",
+            "URI: https://thepoc.xyz",
+            "Version: 1",
+            "Chain ID: 137",
+            "Nonce: byjof9dwrao97skautdxhb",
+            "Issued At: 2026-03-09T15:48:34.458Z",
+        ]
+        .join("\n");
+
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ethereum,
+            sign_type: SignDigestType::Eip191,
+            data: message.as_bytes().to_vec(),
+        });
+
+        let review = decoder.review(vec![], explorer_link);
+        assert_eq!(review.title, GemLocalizedText::SignInWith { chain: Chain::Ethereum });
+        assert_eq!(review.primary.len(), 2);
+        let titles = review
+            .primary
+            .iter()
+            .map(|row| match row {
+                GemListRow::Field { title, .. } => Some(title.clone()),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(titles, vec![Some(GemLocalizedText::Text { text: "domain".to_string() }), Some(GemLocalizedText::Text { text: "address".to_string() })]);
+    }
+
+    #[test]
+    fn test_ton_personal_preview() {
+        let ton_data = TonSignMessageData::from_value(
+            serde_json::json!({"type": "text", "text": "Hello TON"}),
+            "example.com".to_string(),
+            "UQBY1cVPu4SIr36q0M3HWcqPb_efyVVRBsEzmwN-wKQDR6zg".to_string(),
+        )
+        .unwrap();
+        let data = String::from_utf8(ton_data.to_bytes()).unwrap();
+        let decoder = MessageSigner::new(SignMessage {
+            chain: Chain::Ton,
+            sign_type: SignDigestType::TonPersonal,
+            data: data.as_bytes().to_vec(),
+        });
+
+        assert_eq!(decoder.plain_preview(), "Hello TON");
+    }
+
+    #[test]
+    fn test_ton_hash_and_sign_share_timestamp() {
+        let sender_address = TonSigner::new(&TEST_PRIVATE_KEY).unwrap().address().encode();
+        let ton_data = TonSignMessageData::from_value(serde_json::json!({"type": "text", "text": "timestamp consistency"}), "example.com".to_string(), sender_address).unwrap();
+        let data = ton_data.to_bytes();
+        let signer = MessageSigner::new(SignMessage {
+            chain: Chain::Ton,
+            sign_type: SignDigestType::TonPersonal,
+            data: data.clone(),
+        });
+
+        let previewed = signer.hash().unwrap();
+        let response: serde_json::Value = serde_json::from_str(&signer.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec())).unwrap()).unwrap();
+        let signed_timestamp = response["timestamp"].as_u64().unwrap();
+
+        let re_hashed = TonSignMessageData::from_bytes(&data).unwrap().hash(signed_timestamp).unwrap();
+        assert_eq!(previewed, re_hashed);
+    }
+
+    #[test]
+    fn test_ton_sign_accepts_a_raw_from_address() {
+        let address = TonSigner::new(&TEST_PRIVATE_KEY).unwrap().address().encode_raw();
+        let ton_data = TonSignMessageData::from_value(serde_json::json!({"type": "text", "text": "raw from"}), "demo.ton-connect.io".to_string(), address.clone()).unwrap();
+        let signer = MessageSigner::new(SignMessage {
+            chain: Chain::Ton,
+            sign_type: SignDigestType::TonPersonal,
+            data: ton_data.to_bytes(),
+        });
+
+        let response: serde_json::Value = serde_json::from_str(&signer.sign(Zeroizing::new(TEST_PRIVATE_KEY.to_vec())).unwrap()).unwrap();
+
+        assert_eq!(response["address"], address);
+        assert_eq!(response["domain"], "demo.ton-connect.io");
+    }
+}

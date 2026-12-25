@@ -1,0 +1,225 @@
+webhook:
+  enabled: false
+  url: ""
+  token: ""
+
+monitoring:
+  enabled: true
+  interval: 10m
+  latency: 1500ms
+  trigger:
+    failures: 15 # consecutive or rate minimum
+    rate: 50 # percent in window
+    window: 1m
+
+request:
+  timeout: 3s
+
+headers:
+  forward:
+    - accept
+    - content-type
+    - content-encoding
+    - grpc-accept-encoding
+    - grpc-encoding
+    - grpc-message
+    - grpc-status
+    - grpc-status-details-bin
+    - te
+
+retry:
+  cooldown: 60s
+  statuses: [403, 429]
+  enabled: true
+  attempts: 3
+  errors:
+    - status: 401
+    - status: 403
+    - status: 429
+    - status: 502
+    - status: 503
+    - status: 504
+    - status: 400
+      message: "502 Bad Gateway"
+    - message: "daily request limit"
+    - message: "rate limit"
+    - message: "Exceeded the quota usage"
+    - message: "Unauthorized"
+    - message: "refusing quote on node with stale state"
+  ignore:
+    - message: "execution reverted"
+
+types:
+  ethereum:
+    allowlist:
+      - call: eth_chainId
+      - call: eth_sendRawTransaction
+      - call: eth_blockNumber
+      - call: eth_call
+    contracts:
+      methods:
+        - identifiers:
+            - '0x1698ee82'
+          ttl: 5m
+          addresses:
+            - '0x1F98431c8aD98523631AE4a59f267346ea31F984'
+            - '0x1f7d7550B1b028f7571E69A784071F0205FD2EfA'
+    cache:
+      - call: eth_chainId
+        ttl: 1h
+  bitcoin:
+    allowlist:
+      - path: /api/v2/address/**
+        method: GET
+      - path: /api/v2/sendtx/
+        method: POST
+  cosmos:
+    chains:
+      thorchain:
+        allowlist:
+          - path: /thorchain/inbound_addresses
+            method: GET
+          - path: /thorchain/quote/swap
+            method: GET
+          - path: /thorchain/tx/status/**
+            method: GET
+      mayachain:
+        allowlist:
+          - path: /mayachain/inbound_addresses
+            method: GET
+          - path: /mayachain/quote/swap
+            method: GET
+          - path: /mayachain/tx/status/**
+            method: GET
+    cache:
+      - path: /cosmos/staking/v1beta1/validators
+        method: GET
+        ttl: 1d
+  tron:
+    cache:
+      - path: /wallet/getchainparameters
+        method: GET
+        ttl: 1d
+      - path: /wallet/listwitnesses
+        method: GET
+        ttl: 1d
+  solana:
+    cache:
+      - call: getVoteAccounts
+        ttl: 1h
+  hypercore:
+    cache:
+      - path: /info
+        method: POST
+        ttl: 1h
+        params:
+          type: metaAndAssetCtxs
+  aptos:
+    cache:
+      - path: /v1/view
+        method: POST
+        ttl: 1h
+        params:
+          function: 0x1::delegation_pool::operator_commission_percentage
+cache:
+  memory:
+    max: 2GB
+
+chains:
+  # Ethereum
+  - chain: ethereum
+    overrides:
+      - call: eth_chainId
+        url: https://public-eth.nownodes.io
+    urls:
+      - url: https://rpc.ankr.com/eth
+      - url: https://ethereum-rpc.publicnode.com
+
+  # Optimism
+  - chain: optimism
+    urls:
+      - url: https://mainnet.optimism.io
+
+  # Bitcoin - default
+  - chain: bitcoin
+    monitoring:
+      latency: 2s
+    urls:
+      - url: https://blockbook.btc.zelcore.io
+
+  # Litecoin
+  - chain: litecoin
+    monitoring:
+      interval: 15s
+    urls:
+      - url: https://blockbook.ltc.zelcore.io
+
+  # Solana
+  - chain: solana
+    urls:
+      - url: https://api.mainnet-beta.solana.com
+      - url: https://api.tatum.io/v3/blockchain/node/solana-mainnet
+
+  # Cosmos
+  - chain: cosmos
+    urls:
+      - url: https://cosmos-rest.publicnode.com
+
+  # TON
+  - chain: ton
+    urls:
+      - url: https://toncenter.com
+
+  # Tron
+  - chain: tron
+    overrides:
+      - path: /wallet/getchainparameters
+        url: https://api.frankfurt.trongrid.io
+    urls:
+      - url: https://api.trongrid.io
+
+  # Aptos
+  - chain: aptos
+    urls:
+      - url: https://fullnode.mainnet.aptoslabs.com
+
+  # Sui
+  - chain: sui
+    urls:
+      - url: https://fullnode.mainnet.sui.io
+
+  # XRP
+  - chain: xrp
+    monitoring:
+      interval: 30s
+    urls:
+      - url: https://s1.ripple.com:51234
+      - url: https://s2.ripple.com:51234
+
+  # NEAR
+  - chain: near
+    monitoring:
+      interval: 1m
+    urls:
+      - url: https://rpc.mainnet.near.org
+      - url: https://free.rpc.fastnear.com
+
+  # Hypercore
+  - chain: hypercore
+    urls:
+      - url: https://api.hyperliquid.xyz
+
+  # Robinhood
+  - chain: robinhood
+    urls:
+      - url: https://rpc.mainnet.chain.robinhood.com
+
+  # Tempo
+  - chain: tempo
+    urls:
+      - url: https://rpc.tempo.xyz
+
+  # Arc
+  - chain: arc
+    urls:
+      - url: https://rpc.mainnet.arc.io

@@ -1,0 +1,12 @@
+[package]
+name = "gem_client"
+version = { workspace = true }
+edition = "2021"
+
+[dependencies]
+primitives = { path = "../primitives" }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }

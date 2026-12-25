@@ -1,0 +1,32 @@
+[
+  {
+    "id": "APT",
+    "blockchains": [
+      {
+        "id": "APT",
+        "address": null,
+        "unsupportedCountries": []
+      }
+    ]
+  },
+  {
+    "id": "USDC",
+    "blockchains": [
+      {
+        "id": "APT",
+        "address": null,
+        "unsupportedCountries": []
+      }
+    ]
+  },
+  {
+    "id": "USDT",
+    "blockchains": [
+      {
+        "id": "APT",
+        "address": null,
+        "unsupportedCountries": []
+      }
+    ]
+  }
+]

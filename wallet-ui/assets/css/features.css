@@ -1,0 +1,343 @@
+/* ==========================================================================
+   DnWallet — prices, tokens, asset detail, appearance, browser, notifications
+   and the light theme
+   ========================================================================== */
+
+/* ---- Home extras ------------------------------------------------------- */
+
+.home-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.bell {
+  position: relative;
+}
+
+.bell-dot {
+  position: absolute;
+  top: 10px;
+  right: 11px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.balance-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.balance-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.balance-refresh {
+  margin-left: auto;
+}
+
+.balance-card .balance-amount,
+.balance-card .balance-label {
+  color: #ffffff;
+}
+
+.balance-secondary {
+  min-height: 18px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.balance-note {
+  min-height: 18px;
+  margin-top: -10px;
+  text-align: center;
+}
+
+/* ---- Price changes ----------------------------------------------------- */
+
+.asset-row-value .change-up,
+.change-up {
+  color: var(--success);
+}
+
+.asset-row-value .change-down,
+.change-down {
+  color: var(--danger);
+}
+
+.asset-row-value .change-none,
+.change-none {
+  color: var(--text-faint);
+}
+
+/* ---- Search row -------------------------------------------------------- */
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-row .search-field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- Asset detail ------------------------------------------------------ */
+
+.asset-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.info-list {
+  padding: 2px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.info-row:last-child {
+  border-bottom: 0;
+}
+
+.info-row > span {
+  color: var(--text-dim);
+}
+
+.info-row strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.action-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.action-row .btn {
+  padding: 0 8px;
+}
+
+/* ---- Appearance -------------------------------------------------------- */
+
+.option-heading {
+  margin: 20px 0 8px;
+}
+
+.settings-list + .option-heading {
+  margin-top: 24px;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.option-row:last-child {
+  border-bottom: 0;
+}
+
+.radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.radio-on {
+  border: 6px solid var(--primary);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hi);
+  transition: background-color 0.2s;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s var(--ease);
+}
+
+.switch-on {
+  background: var(--primary);
+}
+
+.switch-on::after {
+  transform: translateX(18px);
+}
+
+/* ---- Light theme ------------------------------------------------------- */
+
+.theme-light {
+  color-scheme: light;
+  --bg: #f4f5fb;
+  --bg-raised: #fbfbff;
+  --surface: #ffffff;
+  --surface-2: #eef0fa;
+  --surface-hi: #dfe3f6;
+  --line: rgba(79, 70, 229, 0.14);
+  --line-strong: rgba(79, 70, 229, 0.32);
+  --text: #141733;
+  --text-dim: #4f557c;
+  --text-faint: #858aab;
+  color: var(--text);
+}
+
+.theme-light .wordmark {
+  background: linear-gradient(180deg, #312e81 0%, #6366f1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.theme-light .tab-bar {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.theme-light .seed-grid {
+  background: #ffffff;
+}
+
+.theme-light .option-card,
+.theme-light .profile-card,
+.theme-light .done-card,
+.theme-light .wallet-card-active {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), #ffffff);
+}
+
+.theme-light .option-card-icon,
+.theme-light .settings-row-icon {
+  color: #4338ca;
+}
+
+.theme-light .notice-info {
+  color: #0e7490;
+}
+
+.theme-light .notice-warning {
+  color: #92400e;
+}
+
+.theme-light .notice-danger,
+.theme-light .btn-danger,
+.theme-light .settings-row-danger .settings-row-icon,
+.theme-light .settings-row-danger .settings-row-text strong,
+.theme-light .splash-status .splash-error {
+  color: #b91c1c;
+}
+
+.theme-light .badge {
+  color: #047857;
+}
+
+@media (prefers-color-scheme: light) {
+  .theme-system {
+    color-scheme: light;
+    --bg: #f4f5fb;
+    --bg-raised: #fbfbff;
+    --surface: #ffffff;
+    --surface-2: #eef0fa;
+    --surface-hi: #dfe3f6;
+    --line: rgba(79, 70, 229, 0.14);
+    --line-strong: rgba(79, 70, 229, 0.32);
+    --text: #141733;
+    --text-dim: #4f557c;
+    --text-faint: #858aab;
+    color: var(--text);
+  }
+
+  .theme-system .wordmark {
+    background: linear-gradient(180deg, #312e81 0%, #6366f1 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+
+  .theme-system .tab-bar {
+    background: rgba(255, 255, 255, 0.94);
+  }
+
+  .theme-system .seed-grid {
+    background: #ffffff;
+  }
+
+  .theme-system .option-card,
+  .theme-system .profile-card,
+  .theme-system .done-card,
+  .theme-system .wallet-card-active {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), #ffffff);
+  }
+
+  .theme-system .option-card-icon,
+  .theme-system .settings-row-icon {
+    color: #4338ca;
+  }
+
+  .theme-system .notice-info {
+    color: #0e7490;
+  }
+
+  .theme-system .notice-warning {
+    color: #92400e;
+  }
+
+  .theme-system .notice-danger,
+  .theme-system .btn-danger,
+  .theme-system .settings-row-danger .settings-row-icon,
+  .theme-system .settings-row-danger .settings-row-text strong {
+    color: #b91c1c;
+  }
+
+  .theme-system .badge {
+    color: #047857;
+  }
+}

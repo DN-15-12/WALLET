@@ -1,0 +1,10 @@
+[package]
+name = "localizer"
+version = { workspace = true }
+edition = { workspace = true }
+
+[dependencies]
+gem_fluent = { path = "../gem_fluent" }
+
+[build-dependencies]
+gem_fluent = { path = "../gem_fluent" }

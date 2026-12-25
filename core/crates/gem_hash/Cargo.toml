@@ -1,0 +1,15 @@
+[package]
+name = "gem_hash"
+version = { workspace = true }
+edition = { workspace = true }
+
+[dependencies]
+bitcoin_hashes = { workspace = true }
+blake2 = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+sha3 = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+gem_encoding = { path = "../gem_encoding", default-features = false }

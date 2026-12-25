@@ -1,0 +1,340 @@
+/* ==========================================================================
+   DnWallet — create-wallet flow (stepper, seed grid, chips, fields, notices)
+   ========================================================================== */
+
+/* ---- Stepper ----------------------------------------------------------- */
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 220px;
+  margin: 4px auto 18px;
+}
+
+.step {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(129, 140, 248, 0.35);
+  border-radius: 50%;
+  background: var(--surface-2);
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+
+.step-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.25);
+}
+
+.step-done {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.step-line {
+  flex: 1;
+  height: 2px;
+  background: rgba(129, 140, 248, 0.22);
+}
+
+.step-line-done {
+  background: var(--primary);
+}
+
+/* ---- Shared layout of the flow ---------------------------------------- */
+
+.create-body {
+  align-items: stretch;
+  gap: 18px;
+}
+
+.create-body > .illustration {
+  width: 112px;
+  margin-bottom: -4px;
+}
+
+.create-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+
+.create-copy p {
+  max-width: 36ch;
+  margin: 0 auto;
+}
+
+.create-loading {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+}
+
+/* ---- Seed grid --------------------------------------------------------- */
+
+.seed-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: rgba(15, 23, 51, 0.7);
+}
+
+@media (min-width: 420px) {
+  .seed-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.seed-slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  animation: slot-in 0.25s var(--ease) both;
+}
+
+.seed-slot-empty {
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  animation: none;
+}
+
+.seed-index {
+  flex: none;
+  min-width: 14px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+
+.seed-word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes slot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- Verification ------------------------------------------------------ */
+
+.verify-prompt {
+  text-align: center;
+  font-size: 15px;
+  color: var(--text-dim);
+}
+
+.verify-prompt strong {
+  color: var(--text);
+  font-size: 18px;
+}
+
+.chip-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.word-chip {
+  min-height: var(--tap-min);
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: rgba(99, 102, 241, 0.12);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.12s var(--ease),
+    background-color 0.2s,
+    border-color 0.2s,
+    opacity 0.2s;
+}
+
+.word-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.word-chip-picked {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .word-chip:hover:not(:disabled) {
+    border-color: var(--primary-soft);
+    background: rgba(99, 102, 241, 0.22);
+  }
+}
+
+/* ---- Password fields --------------------------------------------------- */
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.field-control {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.field-control:focus-within {
+  border-color: var(--primary-soft);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+}
+
+.field-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  min-height: calc(var(--tap-min) - 2px);
+  padding: 0 14px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16px prevents zoom-on-focus in mobile webviews */
+}
+
+.field-input::placeholder {
+  color: var(--text-faint);
+}
+
+.field-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* ---- Notice ------------------------------------------------------------ */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.notice .icon {
+  margin-top: 1px;
+}
+
+.notice-info {
+  color: #a5f3fc;
+  background: rgba(6, 182, 212, 0.1);
+  border-color: rgba(6, 182, 212, 0.28);
+}
+
+.notice-warning {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.notice-danger {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.32);
+}
+
+/* ---- Completion -------------------------------------------------------- */
+
+.done-body {
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  text-align: center;
+}
+
+.done-body > .illustration {
+  width: min(56%, 200px);
+}
+
+.done-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(20, 29, 64, 0.55));
+}
+
+.done-address {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  letter-spacing: 0.3px;
+}
+
+.done-networks {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+}

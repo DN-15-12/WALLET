@@ -1,0 +1,231 @@
+use num_bigint::BigUint;
+use serde::{Deserialize, Serialize};
+use strum::{AsRefStr, EnumIter, EnumString};
+
+use crate::{Asset, DateTime};
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, EnumString, AsRefStr, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
+pub enum RewardRedemptionType {
+    Asset,
+    GiftAsset,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, EnumString, AsRefStr, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
+#[derive(Default)]
+pub enum RewardStatus {
+    #[default]
+    Unverified,
+    Pending,
+    Verified,
+    Trusted,
+    Attribution,
+    Disabled,
+}
+
+impl RewardStatus {
+    pub fn is_verified(&self) -> bool {
+        match self {
+            Self::Verified | Self::Trusted => true,
+            Self::Unverified | Self::Pending | Self::Attribution | Self::Disabled => false,
+        }
+    }
+
+    pub fn delays_referrals(&self) -> bool {
+        match self {
+            Self::Unverified | Self::Pending | Self::Verified | Self::Disabled => true,
+            Self::Trusted | Self::Attribution => false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, EnumString, AsRefStr, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
+pub enum RewardEventType {
+    CreateUsername,
+    InvitePending,
+    InviteNew,
+    Joined,
+    Enabled,
+    Disabled,
+    Redeemed,
+}
+
+impl RewardEventType {
+    pub fn points(&self) -> i32 {
+        match self {
+            Self::CreateUsername => 25,
+            Self::InvitePending => 0,
+            Self::InviteNew => 100,
+            Self::Joined => 10,
+            Self::Enabled => 50,
+            Self::Disabled => 0,
+            Self::Redeemed => 0,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferralQuota {
+    pub limit: i32,
+    pub available: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferralAllowance {
+    pub daily: ReferralQuota,
+    pub weekly: ReferralQuota,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rewards {
+    pub code: Option<String>,
+    #[serde(default = "invite_reward_points")]
+    pub invite_reward_points: i32,
+    pub referral_count: i32,
+    pub points: i32,
+    pub used_referral_code: Option<String>,
+    pub status: RewardStatus,
+    #[serde(skip)]
+    pub created_at: DateTime,
+    pub verify_after: Option<DateTime>,
+    pub redemption_options: Vec<RewardRedemptionOption>,
+    pub disable_reason: Option<String>,
+    #[serde(default)]
+    pub referral_allowance: ReferralAllowance,
+    #[serde(default)]
+    pub use_referral_code_until: Option<DateTime>,
+}
+
+fn invite_reward_points() -> i32 {
+    RewardEventType::InviteNew.points()
+}
+
+impl Default for Rewards {
+    fn default() -> Self {
+        Self {
+            code: None,
+            invite_reward_points: invite_reward_points(),
+            referral_count: 0,
+            points: 0,
+            used_referral_code: None,
+            status: RewardStatus::Unverified,
+            created_at: DateTime::UNIX_EPOCH,
+            verify_after: None,
+            redemption_options: vec![],
+            disable_reason: None,
+            referral_allowance: ReferralAllowance::default(),
+            use_referral_code_until: None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferralCode {
+    pub code: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RewardEvent {
+    #[serde(skip)]
+    pub username: String,
+    pub event: RewardEventType,
+    pub points: i32,
+    pub created_at: DateTime,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RewardRedemption {
+    pub id: i32,
+    pub option: RewardRedemptionOption,
+    pub status: RedemptionStatus,
+    pub transaction_id: Option<String>,
+    pub created_at: DateTime,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, EnumString, EnumIter, AsRefStr, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[strum(serialize_all = "camelCase")]
+pub enum RedemptionStatus {
+    Pending,
+    Processing,
+    Completed,
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RewardRedemptionOption {
+    pub id: String,
+    pub redemption_type: RewardRedemptionType,
+    pub points: i32,
+    pub asset: Option<Asset>,
+    #[serde(serialize_with = "serde_serializers::serialize_biguint", deserialize_with = "serde_serializers::deserialize_biguint_from_str")]
+    pub value: BigUint,
+    pub remaining: Option<i32>,
+}
+
+impl RewardRedemptionOption {
+    pub fn is_available(&self) -> bool {
+        self.remaining.is_some_and(|remaining| remaining > 0)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RedemptionRequest {
+    pub id: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RedemptionResult {
+    pub redemption: RewardRedemption,
+}
+
+#[derive(Clone, Debug)]
+pub struct RedemptionResponse {
+    pub result: RedemptionResult,
+    pub redemption_id: i32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferralLeader {
+    pub username: String,
+    pub referrals: i32,
+    pub points: i32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferralLeaderboard {
+    pub daily: Vec<ReferralLeader>,
+    pub weekly: Vec<ReferralLeader>,
+    pub monthly: Vec<ReferralLeader>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RewardStatus;
+
+    #[test]
+    fn test_reward_status() {
+        assert!(!RewardStatus::Unverified.is_verified());
+        assert!(!RewardStatus::Pending.is_verified());
+        assert!(RewardStatus::Verified.is_verified());
+        assert!(RewardStatus::Trusted.is_verified());
+        assert!(!RewardStatus::Attribution.is_verified());
+        assert!(!RewardStatus::Disabled.is_verified());
+    }
+}

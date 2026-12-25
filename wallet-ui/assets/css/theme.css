@@ -1,0 +1,218 @@
+/* ==========================================================================
+   DnWallet — design tokens, base styles and app frame
+   Palette follows the design reference (Primary #6366F1, Secondary #8B5CF6,
+   Accent #06B6D4, Success #10B981, Warning #F59E0B, Danger #EF4444). Surfaces use
+   the deep navy that the reference screens actually render.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  --primary: #6366f1;
+  --primary-strong: #5558e8;
+  --primary-soft: #818cf8;
+  --secondary: #8b5cf6;
+  --accent: #06b6d4;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+
+  --bg: #060a18;
+  --bg-raised: #0a1020;
+  --surface: #0f1733;
+  --surface-2: #141d40;
+  --surface-hi: #1b2656;
+
+  --line: rgba(129, 140, 248, 0.16);
+  --line-strong: rgba(129, 140, 248, 0.34);
+
+  --text: #f5f7ff;
+  --text-dim: #a9b1d6;
+  --text-faint: #6f789e;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  --tap-min: 48px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans",
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* Root element id used by the Dioxus desktop/mobile renderer. */
+#main {
+  height: 100%;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary-soft);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(99, 102, 241, 0.45);
+}
+
+/* ---- App frame --------------------------------------------------------- */
+
+.stage {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(99, 102, 241, 0.2), transparent 60%),
+    radial-gradient(90% 60% at 100% 100%, rgba(139, 92, 246, 0.14), transparent 60%),
+    var(--bg);
+}
+
+.frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* Large windows: present the app as a centered phone-width panel. */
+@media (min-width: 720px) and (min-height: 720px) {
+  .stage {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .frame {
+    height: min(880px, 100%);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    background: var(--bg-raised);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* ---- Screen scaffolding ------------------------------------------------ */
+
+.screen {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 20px 20px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: screen-in 0.32s var(--ease) both;
+}
+
+.screen-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.screen-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- Typography helpers ------------------------------------------------ */
+
+.title-xl {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.3px;
+}
+
+.title-lg {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.text-dim {
+  color: var(--text-dim);
+}
+
+.text-faint {
+  color: var(--text-faint);
+}
+
+.caption {
+  font-size: 13px;
+}
+
+/* ---- Motion preferences ------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

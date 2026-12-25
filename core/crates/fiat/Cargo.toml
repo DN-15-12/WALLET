@@ -1,0 +1,34 @@
+[package]
+name = "fiat"
+edition = { workspace = true }
+version = { workspace = true }
+
+[dependencies]
+num-bigint = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+reqwest = { workspace = true }
+url = { workspace = true }
+gem_encoding = { path = "../gem_encoding" }
+gem_crypto = { path = "../gem_crypto" }
+gem_hash = { path = "../gem_hash" }
+gem_uuid = { path = "../gem_uuid" }
+gem_jwt = { path = "../gem_jwt" }
+aws-lc-rs = { workspace = true }
+futures = { workspace = true }
+async-trait = { workspace = true }
+tokio = { workspace = true }
+
+settings = { path = "../settings" }
+primitives = { path = "../primitives" }
+chain_primitives = { path = "../chain_primitives" }
+serde_serializers = { path = "../serde_serializers" }
+number_formatter = { path = "../number_formatter" }
+gem_client = { path = "../gem_client" }
+gem_reqwest = { path = "../gem_reqwest" }
+
+[dev-dependencies]
+
+[features]
+# Feature flag for integration tests
+fiat_integration_tests = []

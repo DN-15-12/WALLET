@@ -1,0 +1,45 @@
+[package]
+name = "gem_solana"
+version = { workspace = true }
+edition = { workspace = true }
+
+[features]
+default = []
+rpc = [
+    "gem_jsonrpc/client",
+    "dep:async-trait",
+    "dep:gem_client",
+    "dep:chain_traits",
+    "dep:futures",
+]
+signer = ["dep:num-traits", "dep:signer"]
+chain_integration_tests = ["rpc"]
+
+[dependencies]
+gem_hash = { path = "../gem_hash" }
+gem_encoding = { path = "../gem_encoding", features = ["base58", "borsh"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+num-bigint = { workspace = true }
+url = { workspace = true }
+serde_serializers = { path = "../serde_serializers", features = ["bigint"] }
+primitives = { path = "../primitives" }
+sign_in = { path = "../sign_in" }
+date_time = { path = "../date_time", features = ["serde"] }
+gem_jsonrpc = { path = "../gem_jsonrpc" }
+async-trait = { workspace = true, optional = true }
+gem_client = { path = "../gem_client", optional = true }
+chain_traits = { path = "../chain_traits", optional = true }
+futures = { workspace = true, optional = true }
+curve25519-dalek = { workspace = true }
+num-traits = { workspace = true, optional = true }
+signer = { path = "../signer", optional = true }
+
+[dev-dependencies]
+settings = { path = "../settings" }
+gem_reqwest = { path = "../gem_reqwest" }
+gem_solana = { path = ".", features = ["rpc", "signer"] }
+chain_traits = { path = "../chain_traits" }
+tokio = { workspace = true, features = ["macros", "rt"] }
+primitives = { path = "../primitives", default-features = false }
+gem_client = { path = "../gem_client" }

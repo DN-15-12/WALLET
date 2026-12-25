@@ -1,0 +1,40 @@
+use super::{
+    model::{AsgardVault, ErrorResponse, InboundAddress, QuoteSwapRequest, QuoteSwapResponse, TransactionStatus},
+    target::ThorChainTarget,
+};
+use crate::SwapperError;
+use gem_client::{Client, ClientExt};
+use std::fmt::Debug;
+
+#[derive(Clone, Debug)]
+pub struct ThorChainSwapClient<C>
+where
+    C: Client + Clone + Send + Sync + Debug + 'static,
+{
+    client: C,
+}
+
+impl<C> ThorChainSwapClient<C>
+where
+    C: Client + Clone + Send + Sync + Debug + 'static,
+{
+    pub fn new(client: C) -> Self {
+        Self { client }
+    }
+
+    pub async fn get_quote(&self, request: QuoteSwapRequest) -> Result<QuoteSwapResponse, SwapperError> {
+        self.client.get_or_error::<_, ErrorResponse>(ThorChainTarget::Quote(request)).await.map_err(SwapperError::from)
+    }
+
+    pub async fn get_inbound_addresses(&self) -> Result<Vec<InboundAddress>, SwapperError> {
+        self.client.get(ThorChainTarget::InboundAddresses).await.map_err(SwapperError::from)
+    }
+
+    pub async fn get_asgard_vaults(&self) -> Result<Vec<AsgardVault>, SwapperError> {
+        self.client.get(ThorChainTarget::AsgardVaults).await.map_err(SwapperError::from)
+    }
+
+    pub async fn get_transaction_status(&self, hash: &str) -> Result<TransactionStatus, SwapperError> {
+        self.client.get(ThorChainTarget::TransactionStatus(hash.to_string())).await.map_err(SwapperError::from)
+    }
+}

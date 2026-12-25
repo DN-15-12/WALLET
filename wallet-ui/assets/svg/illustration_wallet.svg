@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+<defs>
+<radialGradient id="dnWGlow" cx="120" cy="140" r="110" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#6366F1" stop-opacity=".45"/><stop offset="1" stop-color="#6366F1" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="dnWBody" x1="40" y1="96" x2="200" y2="196" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#6D6BF5"/><stop offset="1" stop-color="#3B35C9"/>
+</linearGradient>
+<linearGradient id="dnWFlap" x1="40" y1="84" x2="190" y2="120" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#8B8DFB"/><stop offset="1" stop-color="#5457E8"/>
+</linearGradient>
+<linearGradient id="dnWEth" x1="120" y1="20" x2="120" y2="92" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#C7D2FE"/><stop offset="1" stop-color="#6366F1"/>
+</linearGradient>
+<linearGradient id="dnWBtc" x1="44" y1="68" x2="80" y2="112" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#FDBA4D"/><stop offset="1" stop-color="#EA7A12"/>
+</linearGradient>
+<linearGradient id="dnWCoin" x1="170" y1="60" x2="204" y2="100" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#38BDF8"/><stop offset="1" stop-color="#2563EB"/>
+</linearGradient>
+</defs>
+<circle cx="120" cy="140" r="110" fill="url(#dnWGlow)"/>
+<!-- ethereum diamond -->
+<path d="M120 18L96 62L120 76L144 62Z" fill="url(#dnWEth)"/>
+<path d="M120 18L120 76L144 62Z" fill="#A5B4FC" fill-opacity=".55"/>
+<path d="M96 70L120 84L144 70L120 108Z" fill="url(#dnWEth)" fill-opacity=".9"/>
+<!-- btc coin -->
+<circle cx="62" cy="92" r="22" fill="url(#dnWBtc)"/>
+<circle cx="62" cy="92" r="17" stroke="#FFD08A" stroke-opacity=".7" stroke-width="2"/>
+<text x="62" y="100" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="24" fill="#FFF7E8">B</text>
+<!-- blue coin -->
+<circle cx="184" cy="82" r="16" fill="url(#dnWCoin)"/>
+<circle cx="184" cy="82" r="11.5" stroke="#BAE6FD" stroke-opacity=".7" stroke-width="2"/>
+<path d="M179 86C179 80 189 84 189 78" stroke="#E0F2FE" stroke-width="2.4" stroke-linecap="round"/>
+<!-- wallet back + body -->
+<path d="M44 112C44 104 50 98 58 98H182C190 98 196 104 196 112V120H44Z" fill="url(#dnWFlap)"/>
+<rect x="36" y="108" width="168" height="94" rx="20" fill="url(#dnWBody)"/>
+<rect x="36.5" y="108.5" width="167" height="93" rx="19.5" stroke="#A5B4FC" stroke-opacity=".35"/>
+<path d="M56 124C56 120 59 117 63 117H112" stroke="#C7D2FE" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
+<!-- clasp -->
+<rect x="150" y="136" width="62" height="36" rx="18" fill="#2F2BAE"/>
+<rect x="150.5" y="136.5" width="61" height="35" rx="17.5" stroke="#A5B4FC" stroke-opacity=".4"/>
+<circle cx="172" cy="154" r="8" fill="#A5B4FC"/>
+<circle cx="172" cy="154" r="3.2" fill="#2F2BAE"/>
+<!-- shadow -->
+<ellipse cx="120" cy="214" rx="74" ry="8" fill="#000" fill-opacity=".35"/>
+</svg>

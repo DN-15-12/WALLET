@@ -1,0 +1,295 @@
+use super::model::{NextSwapParams, SwapCellParams, SwapTransactionParams, TxParams};
+use crate::SwapperError;
+use gem_ton::{
+    address::Address,
+    models::JettonTransfer,
+    tvm::{Cell, CellArc, CellBuilder},
+};
+use num_bigint::BigUint;
+use primitives::unix_timestamp;
+use std::str::FromStr;
+
+const V2_SWAP_OPCODE: u32 = 0x6664DE2A;
+const V2_CROSS_SWAP_OPCODE: u32 = 0x69CF1A5B;
+const V2_JETTON_SWAP_GAS: u64 = 300_000_000;
+const V2_JETTON_SWAP_FORWARD_GAS: u64 = 240_000_000;
+const V2_TON_TO_JETTON_FORWARD_GAS: u64 = 300_000_000;
+const V2_DEFAULT_DEADLINE_SECONDS: u64 = 15 * 60;
+const PTON_V2_TON_TRANSFER_OPCODE: u32 = 0x01F3835D;
+const PTON_V2_TON_TRANSFER_GAS: u64 = 10_000_000;
+pub(super) const TON_TO_JETTON_ATTACHMENT: u64 = V2_TON_TO_JETTON_FORWARD_GAS + PTON_V2_TON_TRANSFER_GAS;
+
+pub fn build_swap_transaction(params: SwapTransactionParams<'_>) -> Result<TxParams, SwapperError> {
+    let swap_body = build_swap_body(&params)?.into_arc();
+    if params.from_native {
+        return build_ton_to_jetton(params, &swap_body);
+    }
+    build_jetton_swap(params, &swap_body)
+}
+
+fn build_ton_to_jetton(params: SwapTransactionParams<'_>, swap_body: &CellArc) -> Result<TxParams, SwapperError> {
+    let from_value = BigUint::from_str(params.from_value)?;
+    let body = build_pton_ton_transfer_body(&from_value, &params.wallet_address, Some(swap_body))?;
+    let forward_gas = TON_TO_JETTON_ATTACHMENT + next_swap_forward_gas(&params);
+
+    let value = from_value + BigUint::from(forward_gas);
+
+    Ok(TxParams {
+        to: params.simulation.offer_jetton_wallet.clone(),
+        value: value.to_string(),
+        data: body.to_boc_base64()?,
+    })
+}
+
+fn build_jetton_swap(params: SwapTransactionParams<'_>, swap_body: &CellArc) -> Result<TxParams, SwapperError> {
+    let router = Address::parse(&params.simulation.router.address)?;
+    let from_value = BigUint::from_str(params.from_value)?;
+    let extra_forward_gas = next_swap_forward_gas(&params);
+    let body = JettonTransfer::new(from_value, router, Some(params.wallet_address), BigUint::from(V2_JETTON_SWAP_FORWARD_GAS + extra_forward_gas), Some(swap_body.clone())).to_cell()?;
+    let sender_jetton_wallet = params.sender_jetton_wallet.ok_or_else(|| SwapperError::ComputeQuoteError("missing sender jetton wallet".into()))?;
+
+    Ok(TxParams {
+        to: sender_jetton_wallet.to_string(),
+        value: (V2_JETTON_SWAP_GAS + extra_forward_gas).to_string(),
+        data: body.to_boc_base64()?,
+    })
+}
+
+fn build_swap_body(params: &SwapTransactionParams<'_>) -> Result<Cell, SwapperError> {
+    let ask_wallet = Address::parse(&params.simulation.ask_jetton_wallet)?;
+    let receiver_address = first_hop_receiver(params)?;
+    let min_ask_amount = BigUint::from_str(&params.simulation.min_ask_units)?;
+    let referral_bps = if params.next_swap.is_some() { 0 } else { params.referral.bps };
+    let deadline = params.deadline.unwrap_or_else(|| unix_timestamp() + V2_DEFAULT_DEADLINE_SECONDS);
+
+    let next_payload = params.next_swap.as_ref().map(|next_swap| build_next_swap_body(params, next_swap)).transpose()?.map(Cell::into_arc);
+
+    build_swap_cell(SwapCellParams {
+        opcode: V2_SWAP_OPCODE,
+        ask_wallet,
+        refund_address: params.wallet_address,
+        receiver_address,
+        min_ask_amount,
+        forward_gas: next_swap_forward_gas(params),
+        next_payload: next_payload.as_ref(),
+        referral_bps,
+        referral_address: params.referral.address,
+        deadline,
+    })
+}
+
+fn first_hop_receiver(params: &SwapTransactionParams<'_>) -> Result<Address, SwapperError> {
+    let address = match params.next_swap.as_ref() {
+        Some(next_swap) if is_same_router(params, next_swap) => &params.simulation.router.address,
+        Some(next_swap) if next_swap.through_ton => &next_swap.simulation.offer_jetton_wallet,
+        Some(next_swap) => &next_swap.simulation.router.address,
+        None => return Ok(params.receiver_address),
+    };
+    Ok(Address::parse(address)?)
+}
+
+fn build_next_swap_body(params: &SwapTransactionParams<'_>, next_swap: &NextSwapParams<'_>) -> Result<Cell, SwapperError> {
+    let opcode = if is_same_router(params, next_swap) { V2_CROSS_SWAP_OPCODE } else { V2_SWAP_OPCODE };
+    let ask_wallet = Address::parse(&next_swap.simulation.ask_jetton_wallet)?;
+    let deadline = params.deadline.unwrap_or_else(|| unix_timestamp() + V2_DEFAULT_DEADLINE_SECONDS);
+
+    build_swap_cell(SwapCellParams {
+        opcode,
+        ask_wallet,
+        refund_address: params.wallet_address,
+        receiver_address: params.receiver_address,
+        min_ask_amount: BigUint::from_str(&next_swap.simulation.min_ask_units)?,
+        forward_gas: 0,
+        next_payload: None,
+        referral_bps: params.referral.bps,
+        referral_address: params.referral.address,
+        deadline,
+    })
+}
+
+fn build_swap_cell(params: SwapCellParams<'_>) -> Result<Cell, SwapperError> {
+    let details = CellBuilder::new()
+        .store_coins(&params.min_ask_amount)?
+        .store_address(&params.receiver_address)?
+        .store_coins(&BigUint::from(params.forward_gas))?
+        .store_maybe_reference(params.next_payload)?
+        .store_coins(&BigUint::from(0u64))?
+        .store_maybe_reference(None)?
+        .store_u32(16, params.referral_bps)?
+        .store_address(&params.referral_address)?
+        .end_cell()?
+        .into_arc();
+
+    Ok(CellBuilder::new()
+        .store_u32(32, params.opcode)?
+        .store_address(&params.ask_wallet)?
+        .store_address(&params.refund_address)?
+        .store_address(&params.refund_address)?
+        .store_u64(64, params.deadline)?
+        .store_reference(&details)?
+        .end_cell()?)
+}
+
+fn next_swap_forward_gas(params: &SwapTransactionParams<'_>) -> u64 {
+    match params.next_swap.as_ref() {
+        Some(next_swap) if !is_same_router(params, next_swap) => V2_JETTON_SWAP_FORWARD_GAS,
+        _ => 0,
+    }
+}
+
+fn is_same_router(params: &SwapTransactionParams<'_>, next_swap: &NextSwapParams<'_>) -> bool {
+    params.simulation.router.address == next_swap.simulation.router.address
+}
+
+fn build_pton_ton_transfer_body(amount: &BigUint, refund_address: &Address, forward_payload: Option<&CellArc>) -> Result<Cell, SwapperError> {
+    Ok(CellBuilder::new()
+        .store_u32(32, PTON_V2_TON_TRANSFER_OPCODE)?
+        .store_u64(64, 0)?
+        .store_coins(amount)?
+        .store_address(refund_address)?
+        .store_maybe_reference(forward_payload)?
+        .end_cell()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stonfi::{
+        model::{Router, SwapSimulation},
+        testkit::TEST_TON_SENDER,
+        tx_builder::{NextSwapParams, SwapTransactionParams},
+    };
+    use gem_ton::tvm::BagOfCells;
+
+    const TEST_SENDER_JETTON_WALLET: &str = "EQAlgB03OjJKdXrlwZiGJD5snSzPKF2VL5bErJn_cqJANGH9";
+
+    #[test]
+    fn test_build_v2_ton_to_jetton_swap_transaction() {
+        let simulation: SwapSimulation = serde_json::from_str(include_str!("../testdata/v2_simulation.json")).unwrap();
+
+        let transaction = build_swap_transaction(SwapTransactionParams::mock(&simulation)).unwrap();
+
+        assert_eq!(transaction.to, simulation.offer_jetton_wallet);
+        assert_eq!(transaction.value, "1310000000");
+        assert_eq!(
+            transaction.data,
+            "te6cckEBAwEA9QABZAHzg10AAAAAAAAAAEO5rKAIAGdClLUoDS86s3JlETCyLMFxYubGhWIsZd+5kiNXIK+fAQHhZmTeKoASRaxPr7HbegHJxHe2GKlO3cvD6MrnQ16ILwr/R8R9I/AAzoUpalAaXnVm5MoiYWRZguLFzY0KxFjLv3MkRq5BXz4AGdClLUoDS86s3JlETCyLMFxYubGhWIsZd+5kiNXIK+eAAAAAMqn4gEACAJMxNleIAGdClLUoDS86s3JlETCyLMFxYubGhWIsZd+5kiNXIK+eAAAZQAM6FKWpQGl51ZuTKImFkWYLixc2NCsRYy79zJEauQV8+IF8mPY="
+        );
+        assert!(BagOfCells::parse_base64(&transaction.data).is_ok());
+    }
+
+    #[test]
+    fn test_build_v2_jetton_to_ton_swap_transaction() {
+        let simulation: SwapSimulation = serde_json::from_str(include_str!("../testdata/v2_simulation.json")).unwrap();
+
+        let transaction = build_swap_transaction(SwapTransactionParams {
+            from_native: false,
+            to_native: true,
+            sender_jetton_wallet: Some(TEST_SENDER_JETTON_WALLET),
+            from_value: "1000000",
+            ..SwapTransactionParams::mock(&simulation)
+        })
+        .unwrap();
+
+        assert_eq!(transaction.to, TEST_SENDER_JETTON_WALLET);
+        assert_eq!(transaction.value, "300000000");
+        assert_eq!(
+            transaction.data,
+            "te6cckECAwEAARoAAa4Pin6lAAAAAAAAAAAw9CQIASXCgjXKjRJeZ2WRUT1SByGx/pn3ci9Mh3I85+4N+3OjAAzoUpalAaXnVm5MoiYWRZguLFzY0KxFjLv3MkRq5BXzyBycOAEBAeFmZN4qgBJFrE+vsdt6AcnEd7YYqU7dy8PoyudDXogvCv9HxH0j8ADOhSlqUBpedWbkyiJhZFmC4sXNjQrEWMu/cyRGrkFfPgAZ0KUtSgNLzqzcmURMLIswXFi5saFYixl37mSI1cgr54AAAAAyqfiAQAIAkzE2V4gAZ0KUtSgNLzqzcmURMLIswXFi5saFYixl37mSI1cgr54AABlAAzoUpalAaXnVm5MoiYWRZguLFzY0KxFjLv3MkRq5BXz4W/Xfwg=="
+        );
+        assert!(BagOfCells::parse_base64(&transaction.data).is_ok());
+    }
+
+    #[test]
+    fn test_build_v2_2_hop_swap_transactions() {
+        let swap_to_intermediary = SwapSimulation::mock("EQCSIMGBps_qzRG3uPYhON8bucyCtu0mYdL1-u4gSz77IBa3", "EQCSLWJ9fY7b0A5OI72wxUp27l4fRlc6GvRBeFf6PiPpH4p3", "260238", "257635");
+        let swap_from_intermediary = SwapSimulation::mock("EQCSLWJ9fY7b0A5OI72wxUp27l4fRlc6GvRBeFf6PiPpH4p3", "EQCSIMGBps_qzRG3uPYhON8bucyCtu0mYdL1-u4gSz77IBa3", "709", "702");
+        let cross_transaction = build_swap_transaction(SwapTransactionParams {
+            next_swap: Some(NextSwapParams {
+                simulation: &swap_from_intermediary,
+                through_ton: true,
+            }),
+            ..SwapTransactionParams::mock(&swap_to_intermediary)
+        })
+        .unwrap();
+
+        assert_eq!(cross_transaction.to, swap_to_intermediary.offer_jetton_wallet);
+        assert_eq!(cross_transaction.value, "1310000000");
+        assert_eq!(
+            cross_transaction.data,
+            "te6cckECBQEAAbUAAWQB84NdAAAAAAAAAABDuaygCABnQpS1KA0vOrNyZREwsizBcWLmxoViLGXfuZIjVyCvnwEB4WZk3iqAEkWsT6+x23oBycR3thipTt3Lw+jK50NeiC8K/0fEfSPwAM6FKWpQGl51ZuTKImFkWYLixc2NCsRYy79zJEauQV8+ABnQpS1KA0vOrNyZREwsizBcWLmxoViLGXfuZIjVyCvngAAAADKp+IBAAgGTMD7mOAElwoI1yo0SXmdlkVE9Ugchsf6Z93IvTIdyPOfuDftzohAAAEADOhSlqUBpedWbkyiJhZFmC4sXNjQrEWMu/cyRGrkFfPgDAeFpzxpbgBJEGDA02f1Zojb3HsQnG+N3OZBW3aTMOl6/XcQJZ99kEADOhSlqUBpedWbkyiJhZFmC4sXNjQrEWMu/cyRGrkFfPgAZ0KUtSgNLzqzcmURMLIswXFi5saFYixl37mSI1cgr54AAAAAyqfiAQAQAkSAr6ABnQpS1KA0vOrNyZREwsizBcWLmxoViLGXfuZIjVyCvngAAGUADOhSlqUBpedWbkyiJhZFmC4sXNjQrEWMu/cyRGrkFfPhztcoQ"
+        );
+        assert!(BagOfCells::parse_base64(&cross_transaction.data).is_ok());
+
+        let swap_from_intermediary_with_minor_mismatch = SwapSimulation {
+            router: Router {
+                minor_version: 1,
+                ..swap_from_intermediary.router.clone()
+            },
+            ..swap_from_intermediary.clone()
+        };
+        let cross_transaction_with_minor_mismatch = build_swap_transaction(SwapTransactionParams {
+            next_swap: Some(NextSwapParams {
+                simulation: &swap_from_intermediary_with_minor_mismatch,
+                through_ton: true,
+            }),
+            ..SwapTransactionParams::mock(&swap_to_intermediary)
+        })
+        .unwrap();
+
+        assert_eq!(cross_transaction_with_minor_mismatch.value, cross_transaction.value);
+        assert_eq!(cross_transaction_with_minor_mismatch.data, cross_transaction.data);
+
+        let swap_from_intermediary_on_other_router = SwapSimulation {
+            router: Router {
+                address: "EQDx--jUU9PUtHltPYZX7wdzIi0SPY3KZ8nvOs0iZvQJd6Ql".to_string(),
+                ..swap_from_intermediary.router.clone()
+            },
+            ..swap_from_intermediary
+        };
+        let forward_transaction = build_swap_transaction(SwapTransactionParams {
+            next_swap: Some(NextSwapParams {
+                simulation: &swap_from_intermediary_on_other_router,
+                through_ton: true,
+            }),
+            from_native: false,
+            sender_jetton_wallet: Some(TEST_SENDER_JETTON_WALLET),
+            from_value: "1000000",
+            ..SwapTransactionParams::mock(&swap_to_intermediary)
+        })
+        .unwrap();
+
+        assert_eq!(forward_transaction.to, TEST_SENDER_JETTON_WALLET);
+        assert_eq!(forward_transaction.value, "540000000");
+        assert_eq!(
+            forward_transaction.data,
+            "te6cckECBQEAAd4AAa4Pin6lAAAAAAAAAAAw9CQIASXCgjXKjRJeZ2WRUT1SByGx/pn3ci9Mh3I85+4N+3OjAAzoUpalAaXnVm5MoiYWRZguLFzY0KxFjLv3MkRq5BXzyDk4cAEBAeFmZN4qgBJFrE+vsdt6AcnEd7YYqU7dy8PoyudDXogvCv9HxH0j8ADOhSlqUBpedWbkyiJhZFmC4sXNjQrEWMu/cyRGrkFfPgAZ0KUtSgNLzqzcmURMLIswXFi5saFYixl37mSI1cgr54AAAAAyqfiAQAIBmzA+5jgBJFrE+vsdt6AcnEd7YYqU7dy8PoyudDXogvCv9HxH0j6BycOAEAAAQAM6FKWpQGl51ZuTKImFkWYLixc2NCsRYy79zJEauQV8+AMB4WZk3iqAEkQYMDTZ/VmiNvcexCcb43c5kFbdpMw6Xr9dxAln32QQAM6FKWpQGl51ZuTKImFkWYLixc2NCsRYy79zJEauQV8+ABnQpS1KA0vOrNyZREwsizBcWLmxoViLGXfuZIjVyCvngAAAADKp+IBABACRICvoAGdClLUoDS86s3JlETCyLMFxYubGhWIsZd+5kiNXIK+eAAAZQAM6FKWpQGl51ZuTKImFkWYLixc2NCsRYy79zJEauQV8+KdCgwA="
+        );
+        assert!(BagOfCells::parse_base64(&forward_transaction.data).is_ok());
+    }
+
+    #[test]
+    fn test_first_hop_receiver() {
+        let first = SwapSimulation::mock("EQCSIMGBps_qzRG3uPYhON8bucyCtu0mYdL1-u4gSz77IBa3", "EQCSLWJ9fY7b0A5OI72wxUp27l4fRlc6GvRBeFf6PiPpH4p3", "260238", "257635");
+        let other_router = SwapSimulation {
+            router: Router {
+                address: "EQDx--jUU9PUtHltPYZX7wdzIi0SPY3KZ8nvOs0iZvQJd6Ql".to_string(),
+                ..first.router
+            },
+            ..SwapSimulation::mock("EQDwOyDlewGw8MkeXgZ_oOmPTIhJIlaJwhJmf4ffIPKv-294", "EQAZMdggoCwOcSVLlT_RyiZtLSMyjYHIttUD9QBVe_NjIHA4", "709", "702")
+        };
+        let receiver = |next: &SwapSimulation, through_ton: bool| {
+            first_hop_receiver(&SwapTransactionParams {
+                next_swap: Some(NextSwapParams { simulation: next, through_ton }),
+                ..SwapTransactionParams::mock(&first)
+            })
+            .unwrap()
+        };
+        let address = |value: &str| Address::parse(value).unwrap();
+
+        assert_eq!(first_hop_receiver(&SwapTransactionParams::mock(&first)).unwrap(), address(TEST_TON_SENDER));
+        assert_eq!(receiver(&first, false), address(&first.router.address));
+        assert_eq!(receiver(&other_router, true), address(&other_router.offer_jetton_wallet));
+        assert_eq!(receiver(&other_router, false), address(&other_router.router.address));
+    }
+}

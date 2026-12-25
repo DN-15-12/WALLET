@@ -1,0 +1,163 @@
+use std::collections::HashMap;
+
+use primitives::{Chain, ChainType};
+use serde::Deserialize;
+
+use crate::jsonrpc_types::RequestType;
+
+use super::cache::ContractCacheConfig;
+use super::{AllowlistConfig, CacheRule, CacheRules, ChainConfig};
+
+#[derive(Debug, Default, Clone, Deserialize)]
+#[serde(transparent)]
+pub struct ChainTypesConfig {
+    chain_types: HashMap<ChainType, ChainTypeConfig>,
+}
+
+impl ChainTypesConfig {
+    pub fn route(&self, chain_config: &ChainConfig, request_type: &RequestType) -> Option<String> {
+        let allowlists = self.allowlists(chain_config);
+        if allowlists.iter().all(|allowlist| allowlist.is_empty()) {
+            return Some(request_type.route());
+        }
+        allowlists.into_iter().find_map(|allowlist| allowlist.route(request_type))
+    }
+
+    fn allowlists<'a>(&'a self, chain_config: &'a ChainConfig) -> Vec<&'a AllowlistConfig> {
+        if let Some(allowlist) = chain_config.allowlist.as_ref() {
+            return vec![allowlist];
+        }
+        let Some(config) = self.chain_types.get(&chain_config.chain.chain_type()) else {
+            return Vec::new();
+        };
+        [config.policy.allowlist.as_ref(), config.chains.get(&chain_config.chain).and_then(|policy| policy.allowlist.as_ref())]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+
+    pub(crate) fn cache_rules(&self, chain: Chain) -> Option<CacheRules> {
+        let config = self.chain_types.get(&chain.chain_type())?;
+        let policy = config.chains.get(&chain);
+        let cache = config.policy.cache.iter().chain(policy.into_iter().flat_map(|policy| &policy.cache)).cloned().collect();
+        let contracts = ContractCacheConfig {
+            methods: config.policy.contracts.methods.iter().chain(policy.into_iter().flat_map(|policy| &policy.contracts.methods)).cloned().collect(),
+        };
+        let rules = CacheRules { cache, contracts };
+        (!rules.is_empty()).then_some(rules)
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct ChainTypeConfig {
+    #[serde(flatten)]
+    policy: ChainPolicyConfig,
+    #[serde(default)]
+    chains: HashMap<Chain, ChainPolicyConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct ChainPolicyConfig {
+    allowlist: Option<AllowlistConfig>,
+    #[serde(default)]
+    cache: Vec<CacheRule>,
+    #[serde(default)]
+    contracts: ContractCacheConfig,
+}
+
+#[cfg(test)]
+mod tests {
+    use bytes::Bytes;
+    use std::time::Duration;
+
+    use super::*;
+    use crate::config::RPC_ROUTE;
+    use primitives::Chain;
+    use serde_json::json;
+
+    #[test]
+    fn test_cache_policies_extend_without_changing_access() {
+        let config: ChainTypesConfig = serde_json::from_value(json!({
+            "ethereum": {
+                "allowlist": [{ "call": "eth_chainId" }],
+                "cache": [{ "call": "eth_blockNumber", "ttl": "1m" }],
+                "chains": {
+                    "ethereum": {
+                        "cache": [
+                            { "call": "eth_blockNumber", "ttl": "2m" },
+                            { "call": "eth_chainId", "ttl": "3m" }
+                        ]
+                    }
+                }
+            }
+        }))
+        .unwrap();
+        let ethereum = config.cache_rules(Chain::Ethereum).unwrap();
+        let optimism = config.cache_rules(Chain::Optimism).unwrap();
+        assert_eq!(ethereum.rpc_ttl("eth_blockNumber"), Some(Duration::from_secs(60)));
+        assert_eq!(ethereum.rpc_ttl("eth_chainId"), Some(Duration::from_secs(180)));
+        assert_eq!(optimism.rpc_ttl("eth_blockNumber"), Some(Duration::from_secs(60)));
+        assert_eq!(optimism.rpc_ttl("eth_chainId"), None);
+        let chain = ChainConfig::mock(Chain::Ethereum);
+        assert!(config.route(&chain, &RequestType::mock_jsonrpc("eth_chainId")).is_some());
+        assert!(config.route(&chain, &RequestType::mock_jsonrpc("eth_blockNumber")).is_none());
+        assert!(config.cache_rules(Chain::Solana).is_none());
+    }
+
+    #[test]
+    fn test_allows_chain_type_policy() {
+        let config: ChainTypesConfig = serde_json::from_value(json!({
+            "ethereum": {
+                "allowlist": [
+                    { "call": "eth_call" }
+                ]
+            }
+        }))
+        .unwrap();
+
+        assert!(config.route(&ChainConfig::mock(Chain::Ethereum), &RequestType::mock_jsonrpc("eth_call")).is_some());
+        assert!(config.route(&ChainConfig::mock(Chain::Arbitrum), &RequestType::mock_jsonrpc("eth_call")).is_some());
+        assert!(config.route(&ChainConfig::mock(Chain::Ethereum), &RequestType::mock_jsonrpc("unsupported_method")).is_none());
+    }
+
+    #[test]
+    fn test_unconfigured_and_empty_allowlist_are_unrestricted() {
+        let config: ChainTypesConfig = serde_json::from_value(json!({
+            "solana": {}
+        }))
+        .unwrap();
+
+        let block = RequestType::from_request("GET", "/v1/blocks/by_height/1215808983?with_transactions=true".to_string(), Bytes::new());
+
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Tron), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Some(RPC_ROUTE));
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Solana), &RequestType::mock_jsonrpc("unknown_method")).as_deref(), Some(RPC_ROUTE));
+        assert_eq!(config.route(&ChainConfig::mock(Chain::Aptos), &block).as_deref(), Some("/v1/blocks/by_height/1215808983?with_transactions=true"));
+    }
+
+    #[test]
+    fn test_chain_allowlist_extends_chain_type_allowlist() {
+        let config: ChainTypesConfig = serde_json::from_value(json!({
+            "cosmos": {
+                "allowlist": [
+                    { "path": "/cosmos/bank/v1beta1/balances/**", "method": "GET" }
+                ],
+                "chains": {
+                    "thorchain": {
+                        "allowlist": [
+                            { "path": "/thorchain/quote/swap", "method": "GET" }
+                        ]
+                    }
+                }
+            }
+        }))
+        .unwrap();
+        let balance = RequestType::from_request("GET", "/cosmos/bank/v1beta1/balances/thor15r90lnu7wa4ll0ex6rqu77ysavfjkehazqse5u".to_string(), Bytes::new());
+        let quote = RequestType::from_request("GET", "/thorchain/quote/swap?from_asset=SOL.SOL".to_string(), Bytes::new());
+        let denied = RequestType::from_request("GET", "/thorchain/vaults/asgard".to_string(), Bytes::new());
+
+        let chain = ChainConfig::mock(Chain::Thorchain);
+        assert_eq!(config.route(&chain, &balance).as_deref(), Some("/cosmos/bank/v1beta1/balances/**"));
+        assert_eq!(config.route(&chain, &quote).as_deref(), Some("/thorchain/quote/swap"));
+        assert_eq!(config.route(&chain, &denied), None);
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "state": "COMPLETED",
+  "srcAsset": "ETH",
+  "srcChain": "Ethereum",
+  "destAsset": "BTC",
+  "destChain": "Bitcoin",
+  "deposit": {
+    "amount": "3190309612162680465"
+  },
+  "swapEgress": {
+    "amount": "9294445"
+  }
+}

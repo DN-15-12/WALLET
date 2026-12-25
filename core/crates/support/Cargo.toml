@@ -1,0 +1,14 @@
+[package]
+name = "support"
+edition = { workspace = true }
+version = { workspace = true }
+
+[features]
+
+[dependencies]
+gem_hash = { path = "../gem_hash" }
+url = { workspace = true }
+primitives = { path = "../primitives" }
+links = { path = "../links" }
+
+[dev-dependencies]

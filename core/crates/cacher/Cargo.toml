@@ -1,0 +1,14 @@
+[package]
+name = "cacher"
+edition = { workspace = true }
+version = { workspace = true }
+
+[dependencies]
+async-trait = { workspace = true }
+gem_tracing = { path = "../gem_tracing" }
+config_keys = { path = "../config_keys" }
+primitives = { path = "../primitives" }
+redis = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }

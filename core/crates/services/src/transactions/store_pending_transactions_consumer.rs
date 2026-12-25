@@ -1,0 +1,30 @@
+use cacher::CacherClient;
+use primitives::unix_seconds;
+use std::error::Error;
+
+use gem_tracing::info_with_fields;
+use primitives::{TransactionId, chain_transaction_timeout};
+use streamer::consumer::MessageConsumer;
+
+pub struct StorePendingTransactionsConsumer {
+    pending: CacherClient,
+}
+
+impl StorePendingTransactionsConsumer {
+    pub fn new(pending: CacherClient) -> Self {
+        Self { pending }
+    }
+}
+
+impl MessageConsumer<TransactionId, usize> for StorePendingTransactionsConsumer {
+    async fn should_consume(&self, _payload: &TransactionId) -> Result<bool, Box<dyn Error + Send + Sync>> {
+        Ok(true)
+    }
+
+    async fn consume(&self, payload: TransactionId) -> Result<usize, Box<dyn Error + Send + Sync>> {
+        let expires_at = unix_seconds()?.saturating_add(chain_transaction_timeout(payload.chain).as_secs()) as f64;
+        self.pending.add_pending(payload.chain, payload.hash.clone(), expires_at).await?;
+        info_with_fields!("pending added", chain = payload.chain.as_ref(), hash = payload.hash);
+        Ok(1)
+    }
+}

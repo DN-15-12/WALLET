@@ -1,0 +1,111 @@
+default:
+    @just --list
+
+build:
+    cargo build
+
+clean:
+    @rm -rf target
+    @echo "Rust build folders cleaned"
+
+build-gemstone:
+    just gemstone build
+
+install: install-sccache install-postgres install-diesel
+
+install-sccache:
+    @echo Install sccache
+    @which sccache &>/dev/null || brew install sccache
+    @sccache --version
+
+install-rust:
+    @echo Install Rust
+    @which rustup &>/dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    @source ~/.cargo/env
+    @rustc --version
+
+install-postgres:
+    brew install libpq postgresql@15
+    brew link postgresql@15
+
+install-diesel:
+    @echo Install Diesel
+    cargo install --locked diesel_cli --no-default-features --features postgres --version 2.3.3
+    @diesel --version
+
+[positional-arguments]
+test CRATE="" FILTER="":
+    @echo "Running unit tests only..."
+    @if [ -n "{{ CRATE }}" ]; then \
+        cargo test --package "{{ CRATE }}" --lib --bins "{{ FILTER }}" -- --skip integration_tests; \
+    else \
+        cargo test --lib --bins --workspace "{{ FILTER }}"; \
+    fi
+
+test-integration:
+    @echo "Running integration tests only..."
+    cargo test --lib --all --features chain_integration_tests -- chain_integration_tests --test-threads=1
+    cargo test --lib -p swapper --features swap_integration_tests -- swap_integration_tests --test-threads=1
+    cargo test --lib -p fiat --features fiat_integration_tests -- fiat_integration_tests --test-threads=1
+    cargo test --lib -p nft --features nft_integration_tests -- nft_integration_tests --test-threads=1
+    cargo test --lib -p prices --features price_integration_tests -- price_integration_tests --test-threads=1
+
+check-swap-contracts:
+    @echo "Quoting every route a provider binds to its contracts, live, and running the Confirm check on each..."
+    cargo test --lib -p swapper --features swap_integration_tests -- test_every_bound_route_passes_the_contract_check --nocapture
+
+INTEGRATION_FEATURES := "chain_integration_tests,swapper/swap_integration_tests,fiat/fiat_integration_tests,nft/nft_integration_tests,prices/price_integration_tests,security/security_integration_tests,storage/database_integration_tests"
+
+build-integration-tests:
+    @echo "Building all integration tests..."
+    cargo test --no-run --lib --bins --workspace --features {{ INTEGRATION_FEATURES }}
+
+test-ci:
+    @echo "Running unit tests with every integration suite compiled..."
+    cargo test --lib --bins --workspace --features {{ INTEGRATION_FEATURES }} -- --skip integration_tests
+
+test-database:
+    cargo test --lib -p storage --features database_integration_tests -- database_integration_tests
+
+format:
+    cargo fmt -q --all
+
+clippy_lints := "-W clippy::redundant_clone -W clippy::implicit_clone -W clippy::redundant_closure_for_method_calls"
+
+fix:
+    @cargo clippy --fix --workspace --all-targets --allow-dirty -- {{clippy_lints}}
+
+lint:
+    @cargo clippy --version
+    cargo clippy -- -D warnings {{clippy_lints}}
+    cargo clippy --release -- -D warnings {{clippy_lints}}
+
+audit:
+    @command -v cargo-audit >/dev/null || cargo install cargo-audit --locked --version 0.22.0
+    cargo audit
+
+fuzz SECONDS="600":
+    @command -v cargo-fuzz >/dev/null || cargo install cargo-fuzz --locked --version 0.13.2
+    fuzz/run.sh {{SECONDS}}
+
+unused:
+    cargo check --locked --workspace --all-targets --all-features
+
+bloat:
+    cargo install --locked cargo-bloat --no-default-features
+    cargo bloat --release --crates
+
+migrate:
+    diesel migration run
+
+setup-services:
+    docker compose up -d redis postgres meilisearch rabbitmq
+
+outdated:
+    @cargo install --locked cargo-edit --quiet
+    cargo upgrade -i --dry-run
+
+upgrade:
+    cargo upgrade -i
+
+mod gemstone

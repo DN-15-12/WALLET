@@ -1,0 +1,79 @@
+[
+  {
+    "coinId": "aptos",
+    "uniqueId": "APTaptos",
+    "symbol": "APT",
+    "network": {
+      "name": "aptos",
+      "fiatCurrenciesNotSupported": [],
+      "chainId": null
+    },
+    "address": null,
+    "isAllowed": true,
+    "isSuspended": null,
+    "isPayInAllowed": false,
+    "kycCountriesNotSupported": ["US", "CA"]
+  },
+  {
+    "coinId": "tether",
+    "uniqueId": "USDTaptos",
+    "symbol": "USDT",
+    "network": {
+      "name": "aptos",
+      "fiatCurrenciesNotSupported": [],
+      "chainId": null
+    },
+    "address": "0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b",
+    "isAllowed": true,
+    "isSuspended": false,
+    "isPayInAllowed": false,
+    "kycCountriesNotSupported": ["US", "CA"]
+  },
+  {
+    "coinId": "usd-coin",
+    "uniqueId": "USDCarc",
+    "symbol": "USDC",
+    "network": {
+      "name": "arc",
+      "fiatCurrenciesNotSupported": [],
+      "chainId": null
+    },
+    "address": "0x3600000000000000000000000000000000000000",
+    "isAllowed": true,
+    "isSuspended": false,
+    "isPayInAllowed": false,
+    "kycCountriesNotSupported": []
+  },
+  {
+    "coinId": "hyperliquid",
+    "uniqueId": "HYPEhyperliquid",
+    "symbol": "HYPE",
+    "network": {
+      "name": "hyperliquid",
+      "fiatCurrenciesNotSupported": [
+        { "fiatCurrency": "USD", "paymentMethod": "credit_debit_card" },
+        { "fiatCurrency": "USD", "paymentMethod": "apple_pay" },
+        { "fiatCurrency": "USD", "paymentMethod": "google_pay" }
+      ],
+      "chainId": null
+    },
+    "address": "0x0d01dc56dcaaca66ad901c959b4011ec",
+    "isAllowed": true,
+    "isSuspended": null,
+    "isPayInAllowed": false,
+    "kycCountriesNotSupported": ["US", "CA", "GB"]
+  },
+  {
+    "coinId": "euro-coin",
+    "uniqueId": "EURCstellar",
+    "symbol": "EURC",
+    "network": {
+      "name": "stellar"
+    },
+    "address": "GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2",
+    "isAllowed": true,
+    "isSuspended": false,
+    "isPayInAllowed": false,
+    "kycCountriesNotSupported": ["CA"]
+  }
+]

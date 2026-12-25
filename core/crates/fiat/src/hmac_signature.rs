@@ -1,0 +1,51 @@
+use gem_encoding::encode_base64;
+use gem_hash::sha2::{hmac_sha256, verify_hmac_sha256};
+use primitives::hex;
+
+fn generate_hmac_bytes(key: &[u8], message: &str) -> Vec<u8> {
+    hmac_sha256(key, message.as_bytes()).to_vec()
+}
+
+pub fn generate_hmac_signature(secret_key: &str, message: &str) -> String {
+    generate_hmac_signature_with_key(secret_key.as_bytes(), message)
+}
+
+pub fn generate_hmac_signature_with_key(key: &[u8], message: &str) -> String {
+    encode_base64(&generate_hmac_bytes(key, message))
+}
+
+#[cfg(test)]
+pub fn generate_hmac_signature_hex(secret_key: &str, message: &str) -> String {
+    hex::encode(generate_hmac_bytes(secret_key.as_bytes(), message))
+}
+
+pub fn verify_hmac_signature_hex(secret_key: &str, message: &str, signature: &str) -> bool {
+    let Ok(signature) = hex::decode(signature) else {
+        return false;
+    };
+
+    verify_hmac_sha256(secret_key.as_bytes(), message.as_bytes(), &signature)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_generate_hmac_signature() {
+        let secret = "test_secret";
+        let message = "test_message";
+        let signature = generate_hmac_signature(secret, message);
+        assert_eq!(signature, "ZaIJF7XWibQHwbbgx6qd5AIh78SB/+WPJIXFHYIqzs4=");
+    }
+
+    #[test]
+    fn test_generate_hmac_signature_hex() {
+        let secret = "test_secret";
+        let message = "test_message";
+        let signature = generate_hmac_signature_hex(secret, message);
+        assert_eq!(signature, "65a20917b5d689b407c1b6e0c7aa9de40221efc481ffe58f2485c51d822acece");
+        assert!(verify_hmac_signature_hex(secret, message, &signature));
+        assert!(!verify_hmac_signature_hex(secret, "wrong_message", &signature));
+    }
+}

@@ -1,0 +1,131 @@
+use std::time::Duration;
+
+use primitives::{Currency, TransactionType};
+
+use crate::services::security::GemLockPeriod;
+
+pub const SEARCH_DEBOUNCE: Duration = Duration::from_millis(250);
+pub const NODE_CHECK_DEBOUNCE: Duration = Duration::from_millis(250);
+pub const SWAP_QUOTE_DEBOUNCE: Duration = Duration::from_millis(250);
+pub const SWAP_QUOTE_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
+pub const FIAT_QUOTE_DEBOUNCE: Duration = Duration::from_millis(250);
+pub const FIAT_QUOTE_REFRESH_INTERVAL: Duration = Duration::from_secs(300);
+pub const FIAT_QUOTE_CURRENCY: Currency = Currency::USD;
+pub const CONNECTION_BANNER_SETTLE_DELAY: Duration = Duration::from_secs(10);
+pub const CONNECTION_BANNER_ENABLED: bool = false;
+pub const OFFLINE_DEBOUNCE: Duration = Duration::from_millis(500);
+pub const PING_INTERVAL: Duration = Duration::from_secs(30);
+pub const SCAN_TIMEOUT: Duration = Duration::from_secs(3);
+pub const SERVICE_STATUS_TIMEOUT: Duration = Duration::from_secs(30);
+pub const TRANSACTIONS_LIST_LIMIT: usize = 1000;
+pub const LIST_PAGE_SIZE: usize = 50;
+pub const LIST_PREFETCH_ROWS: usize = 10;
+pub const ASSET_RESULTS_LIMIT: usize = 100;
+pub const RECENT_ASSETS_LIMIT: usize = 10;
+pub const SUPPORT_ATTACHMENT_MAX_DIMENSION: usize = 2048;
+pub const SUPPORT_ATTACHMENT_JPEG_QUALITY: usize = 90;
+pub const PERPETUAL_ACTIVITY_TYPES: &[TransactionType] = &[TransactionType::PerpetualOpenPosition, TransactionType::PerpetualClosePosition, TransactionType::PerpetualModifyPosition];
+pub const LOCK_PERIODS: &[GemLockPeriod] = &[
+    GemLockPeriod::Immediate,
+    GemLockPeriod::OneMinute,
+    GemLockPeriod::FiveMinutes,
+    GemLockPeriod::FifteenMinutes,
+    GemLockPeriod::OneHour,
+    GemLockPeriod::SixHours,
+];
+pub const WALLET_AVATAR_EMOJIS: &[&str] = &[
+    "💎",
+    "🦄",
+    "🚀",
+    "❤️",
+    "😍",
+    "🔥",
+    "💩",
+    "😭",
+    "🏆",
+    "🏴‍☠️",
+    "✅",
+    "⚠️",
+    "💰",
+    "🎁",
+    "🎈",
+    "🌈",
+    "⭐️",
+    "👑",
+    "💔",
+    "🔒",
+    "🏦",
+    "🥷",
+    "👨‍💻",
+    "🛢",
+    "🔑",
+    "🛡",
+    "📈",
+    "📉",
+    "💥",
+    "👽",
+    "🔮",
+    "⚡️",
+    "🌍",
+    "⏳",
+    "🤖",
+    "🛰",
+    "🐉",
+    "🐙",
+    "🦅",
+    "👀",
+    "💪",
+    "🔷",
+    "👻",
+    "🌪",
+    "🕶",
+    "👾",
+    "🕵️‍♂️",
+    "⌛️",
+    "✨",
+    "🍀",
+    "☠️",
+    "💀",
+    "🕸",
+    "🕷",
+    "🎰",
+    "☄️",
+    "🏔",
+    "🏜",
+    "🌊",
+    "🎆",
+    "🎖",
+    "🔭",
+    "⛽️",
+    "🏭",
+    "🌉",
+    "🏰",
+    "🔨",
+    "🧰",
+    "💼",
+    "🏷",
+    "♟",
+    "⚓️",
+    "🎡",
+    "🎢",
+    "🎃",
+    "📦",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_limits_shared_with_other_crates_stay_in_step() {
+        assert_eq!(TRANSACTIONS_LIST_LIMIT, primitives::TRANSACTIONS_LIMIT, "the apps list as many transactions as the API pages");
+        assert_eq!(SERVICE_STATUS_TIMEOUT, gem_client::DEFAULT_REQUEST_TIMEOUT, "the status check waits as long as any request");
+    }
+
+    #[test]
+    fn test_the_avatar_list_leads_with_the_gem_and_has_no_duplicates() {
+        assert_eq!(WALLET_AVATAR_EMOJIS.first(), Some(&"\u{1f48e}"));
+        let unique: std::collections::HashSet<&&str> = WALLET_AVATAR_EMOJIS.iter().collect();
+        assert_eq!(unique.len(), WALLET_AVATAR_EMOJIS.len());
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "blockbook": {
+    "coin": "Zcash",
+    "network": "ZEC",
+    "inSync": true,
+    "bestHeight": 2700000
+  },
+  "backend": {
+    "consensus": {
+      "chaintip": "37a5165b",
+      "nextblock": "77190ad9"
+    }
+  }
+}

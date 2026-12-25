@@ -1,0 +1,142 @@
+/* ==========================================================================
+   DnWallet — onboarding pages (Splash, Welcome, Choose option)
+   ========================================================================== */
+
+/* ---- Splash ------------------------------------------------------------ */
+
+.splash {
+  align-items: center;
+  justify-content: space-between;
+  padding: 56px 24px 44px;
+  text-align: center;
+  background:
+    radial-gradient(90% 55% at 50% 38%, rgba(99, 102, 241, 0.32), transparent 70%),
+    radial-gradient(70% 40% at 20% 100%, rgba(139, 92, 246, 0.28), transparent 70%);
+}
+
+.splash-brand {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.tagline {
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+.splash-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 96px;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+.splash-status .splash-error {
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+.splash-status .splash-detail {
+  max-width: 34ch;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Welcome ----------------------------------------------------------- */
+
+.welcome {
+  padding-top: 28px;
+}
+
+.welcome .pager {
+  margin-bottom: 8px;
+}
+
+.welcome-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  min-height: 0;
+  text-align: center;
+}
+
+.welcome-slide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: 100%;
+  animation: slide-in 0.35s var(--ease) both;
+}
+
+.welcome-slide .illustration {
+  width: min(62%, 240px);
+}
+
+.welcome-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.welcome-body {
+  max-width: 32ch;
+  color: var(--text-dim);
+}
+
+.welcome-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 108px;
+  padding-top: 12px;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- Choose option ----------------------------------------------------- */
+
+.choose-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.choose-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 24px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.choose-note .icon {
+  color: var(--accent);
+}

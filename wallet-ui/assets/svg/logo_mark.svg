@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<defs>
+<linearGradient id="dnLogoA" x1="4" y1="12" x2="60" y2="52" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#38BDF8"/><stop offset="1" stop-color="#1D4ED8"/>
+</linearGradient>
+</defs>
+<path fill="url(#dnLogoA)" fill-rule="evenodd" d="M4 12H14A20 20 0 0 1 14 52H4ZM13 21V43H14A11 11 0 0 0 14 21Z"/>
+<path fill="url(#dnLogoA)" d="M36 12H44L52 31V12H60V52H52L44 33V52H36Z"/>
+</svg>

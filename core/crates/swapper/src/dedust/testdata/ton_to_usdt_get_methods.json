@@ -1,0 +1,68 @@
+[
+  {
+    "request": {
+      "address": "EQA-X_yo3fzzbDbJ_0bzFWKqtRuZFIRa1sJsveZJ1YpViO3r",
+      "method": "estimate_swap_out",
+      "stack": [
+        {
+          "type": "slice",
+          "value": "te6cckEBAQEAAwAAAQiFl+L/"
+        },
+        {
+          "type": "num",
+          "value": "995000000"
+        }
+      ]
+    },
+    "response": {
+      "exit_code": 0,
+      "stack": [
+        {
+          "type": "cell",
+          "value": "te6cckEBAQEAJAAAQxALETqZS1AkoWcZ9pE5Mo63WVlsOKJfWQKLFG/s3DYh3+iNJO1L"
+        },
+        {
+          "type": "num",
+          "value": "0x14c5d2"
+        },
+        {
+          "type": "num",
+          "value": "0xf2eb8"
+        }
+      ]
+    }
+  },
+  {
+    "request": {
+      "address": "EQD3bQSyjx6jhY5qdwpbn41KGVIKw0TQYCH9mpO1Q-BuDJ8O",
+      "method": "estimate_swap_out",
+      "stack": [
+        {
+          "type": "slice",
+          "value": "te6cckEBAQEAAwAAAQiFl+L/"
+        },
+        {
+          "type": "num",
+          "value": "995000000"
+        }
+      ]
+    },
+    "response": {
+      "exit_code": -13,
+      "stack": [
+        {
+          "type": "cell",
+          "value": "te6cckEBAQEAAwAAAQiFl+L/"
+        },
+        {
+          "type": "num",
+          "value": "0x3b4e7ec0"
+        },
+        {
+          "type": "num",
+          "value": "0x11462"
+        }
+      ]
+    }
+  }
+]

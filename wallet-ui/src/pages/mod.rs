@@ -1,0 +1,42 @@
+//! Application screens. Each page is a routed component declared in `navigation.rs`.
+
+mod about;
+mod add_token;
+mod appearance;
+mod asset_detail;
+mod browser;
+mod choose_option;
+mod create;
+mod home;
+mod import;
+mod networks;
+mod notifications;
+mod receive;
+mod security;
+mod settings;
+mod setup;
+mod splash;
+mod support;
+mod tokens;
+mod wallet_tab;
+mod welcome;
+
+pub use about::About;
+pub use add_token::AddToken;
+pub use appearance::Appearance;
+pub use asset_detail::AssetDetail;
+pub use browser::Browser;
+pub use choose_option::ChooseOption;
+pub use create::{CreateSeed, CreateVerify};
+pub use home::Home;
+pub use import::ImportPhrase;
+pub use networks::Networks;
+pub use notifications::Notifications;
+pub use receive::Receive;
+pub use security::{ChangePassword, DeleteWallet, Security, ViewPhrase};
+pub use settings::Settings;
+pub use setup::{SetPassword, SetupDone};
+pub use splash::Splash;
+pub use tokens::Tokens;
+pub use wallet_tab::WalletTab;
+pub use welcome::Welcome;

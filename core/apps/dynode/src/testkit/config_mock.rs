@@ -1,0 +1,159 @@
+use config::{Config as FileConfig, File, FileFormat};
+use primitives::{Chain, MINUTE};
+use serde_json::json;
+
+use crate::config::path::PathAllowlist;
+use crate::config::routes::{EndpointConfig, RouteConfig, Selection};
+use crate::config::{AllowlistConfig, CacheConfig, ChainConfig, ChainMonitoringConfig, ChainTypesConfig, Config, ErrorMatcherConfig, FailureTriggerConfig, MemoryConfig, MetricsConfig, MonitoringConfig, RetryConfig, RoutesConfig, Url};
+
+impl Config {
+    pub fn mock() -> Self {
+        let mut config: Config = FileConfig::builder().add_source(File::from_str(include_str!("../../config.yml"), FileFormat::Yaml)).build().unwrap().try_deserialize().unwrap();
+        config.chains = Some(FileConfig::builder().add_source(File::from_str(include_str!("../../chains.yml"), FileFormat::Yaml)).build().unwrap().try_deserialize().unwrap());
+        config.routes = Some(FileConfig::builder().add_source(File::from_str(include_str!("../../routes.yml"), FileFormat::Yaml)).build().unwrap().try_deserialize().unwrap());
+        config
+    }
+}
+
+impl RoutesConfig {
+    pub fn mock() -> Self {
+        FileConfig::builder()
+            .add_source(File::from_str(include_str!("../../testdata/route_headers.yml"), FileFormat::Yaml))
+            .build()
+            .unwrap()
+            .try_deserialize()
+            .unwrap()
+    }
+}
+
+impl RouteConfig {
+    pub fn mock() -> Self {
+        Self {
+            groups: vec!["indexer".to_string()],
+            selection: Selection::Ordered,
+            headers: None,
+            allowlist: PathAllowlist::default(),
+            cache: Vec::new(),
+            rate: None,
+            retry: None,
+            endpoints: Vec::new(),
+        }
+    }
+}
+
+impl EndpointConfig {
+    pub fn mock() -> Self {
+        Self {
+            name: "key_1".to_string(),
+            url: "https://api.blockscout.com".to_string(),
+            headers: None,
+            query: None,
+            proxy: None,
+        }
+    }
+}
+
+impl Url {
+    pub fn mock(url: &str) -> Self {
+        Self {
+            url: url.to_string(),
+            headers: None,
+            relay: false,
+        }
+    }
+}
+
+impl ChainConfig {
+    pub fn mock(chain: Chain) -> Self {
+        Self {
+            chain,
+            monitoring: ChainMonitoringConfig::default(),
+            request: Default::default(),
+            overrides: None,
+            allowlist: None,
+            urls: vec![Url::mock("https://example.com")],
+        }
+    }
+}
+
+impl ChainTypesConfig {
+    pub fn mock() -> Self {
+        serde_json::from_value(json!({
+            "ethereum": {
+                "allowlist": [
+                    { "call": "eth_chainId" }
+                ],
+                "cache": [
+                    { "path": "/api/v1/data", "method": "GET", "ttl": "5m" },
+                    { "call": "eth_blockNumber", "ttl": "1m" }
+                ]
+            }
+        }))
+        .unwrap()
+    }
+}
+
+impl AllowlistConfig {
+    pub fn mock() -> Self {
+        serde_json::from_value(json!([
+            { "call": "eth_call" },
+            { "call": "eth_chainId" },
+            { "path": "/api/v2/address/**", "method": "GET" },
+            { "path": "/api/v2/sendtx/", "method": "POST" }
+        ]))
+        .unwrap()
+    }
+}
+
+impl PathAllowlist {
+    pub fn mock() -> Self {
+        serde_json::from_value(json!([
+            { "path": "/quote/v2", "method": "POST" },
+            { "path": "/chains", "method": "GET" },
+            { "path": "/api/v2/address/**", "method": "GET" }
+        ]))
+        .unwrap()
+    }
+}
+
+impl CacheConfig {
+    pub fn mock() -> Self {
+        Self { memory: MemoryConfig { max: 64_000_000 } }
+    }
+}
+
+impl MonitoringConfig {
+    pub fn mock() -> Self {
+        Self {
+            enabled: true,
+            interval: MINUTE * 10,
+            latency: None,
+            trigger: FailureTriggerConfig::mock(),
+        }
+    }
+}
+
+impl FailureTriggerConfig {
+    pub fn mock() -> Self {
+        Self { failures: 15, rate: 50, window: MINUTE }
+    }
+}
+
+impl RetryConfig {
+    pub fn mock() -> Self {
+        Self { enabled: true, ..Self::default() }
+    }
+
+    pub fn mock_with_errors(errors: Vec<ErrorMatcherConfig>) -> Self {
+        Self { errors, ..Self::mock() }
+    }
+}
+
+impl MetricsConfig {
+    pub fn mock() -> Self {
+        Self {
+            prefix: "dynode".to_string(),
+            source: "public".to_string(),
+        }
+    }
+}

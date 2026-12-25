@@ -1,0 +1,4 @@
+[package]
+name = "metrics"
+version = { workspace = true }
+edition = { workspace = true }

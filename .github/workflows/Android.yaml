@@ -1,4 +1,3 @@
-
 name: DnWallet Android Build
 
 on:
@@ -25,33 +24,33 @@ jobs:
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21" # Direkomendasikan untuk Dioxus 0.7+
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
       - name: Install Android SDK and NDK
         run: |
-          sdkmanager \
+          yes | sdkmanager \
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;28.2.13676358"
 
-      - name: Configure Android NDK
+      - name: Configure Android Environment
         run: |
-          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android, wasm32-unknown-unknown
+          targets: aarch64-linux-android, armv7-linux-androideabi
 
       - name: Install Dioxus CLI
         run: |
-          cargo install dioxus-cli \
-            --version 0.7.10 \
-            --locked
+          curl -sSL https://dioxus.dev/install.sh | bash -s -- --version 0.7.10
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Check toolchain
         run: |
@@ -77,27 +76,15 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p artifact
-
-          echo "Mencari APK release..."
-
-          find target/dx/wallet-ui/release/android \
-            -type f -name "*.apk" -print
-
-          APK=$(find target/dx/wallet-ui/release/android \
-            -type f -name "*.apk" \
-            -print -quit)
+          APK=$(find target/dx/wallet-ui/release/android -type f -name "*.apk" -print -quit)
 
           if [ -z "$APK" ]; then
             echo "ERROR: APK release tidak ditemukan."
-            echo "Periksa hasil build Android."
             exit 1
           fi
 
           echo "APK ditemukan: $APK"
-
           cp "$APK" artifact/DnWallet.apk
-
-          echo "APK berhasil disalin."
 
       - name: Upload APK
         uses: actions/upload-artifact@v6

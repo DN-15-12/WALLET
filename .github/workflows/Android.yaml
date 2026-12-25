@@ -78,18 +78,26 @@ jobs:
         run: |
           mkdir -p artifact
 
-          APK=$(find wallet-ui/target \
-            -type f \
-            -name "*.apk" \
+          echo "Mencari APK release..."
+
+          find target/dx/wallet-ui/release/android \
+            -type f -name "*.apk" -print
+
+          APK=$(find target/dx/wallet-ui/release/android \
+            -type f -name "*.apk" \
             -print -quit)
 
           if [ -z "$APK" ]; then
-            echo "ERROR: APK tidak ditemukan."
+            echo "ERROR: APK release tidak ditemukan."
+            echo "Periksa hasil build Android."
             exit 1
           fi
 
           echo "APK ditemukan: $APK"
+
           cp "$APK" artifact/DnWallet.apk
+
+          echo "APK berhasil disalin."
 
       - name: Upload APK
         uses: actions/upload-artifact@v6

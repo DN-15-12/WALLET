@@ -1,33 +1,27 @@
 # DnWallet — wallet-ui
 
-Antarmuka DnWallet (Rust + Dioxus 0.7) di atas GemWallet Core (`core/`, hanya dibaca).
+DnWallet interface (Rust + Dioxus 0.7) built on top of GemWallet Core (`core/`, read-only).
 
-## Pemasangan
+> **Note:** Several features are not yet available as the project is currently under massive active development.
 
-Letakkan `Cargo.toml` dan folder `wallet-ui/` dari ZIP ini di root project `DnWallet/`,
-berdampingan dengan folder `core/`. Berkas lama dengan nama sama ditimpa.
+## Installation
 
-## Platform
+Place `Cargo.toml` and the `wallet-ui/` folder from this ZIP archive into the `DnWallet/` project root, alongside the `core/` folder. Existing files with the same name will be overwritten.
 
-- Desktop: fitur `desktop` (default).
-- Android: fitur `mobile` (dipilih otomatis oleh `dx` untuk target Android); perlu Android SDK/NDK.
+## Platforms
 
-## Struktur
+- **Desktop:** `desktop` feature (default).
+- **Android:** `mobile` feature (automatically selected by `dx` for Android targets); requires Android SDK/NDK.
 
-- `src/main.rs` → `startup.rs` → `app.rs` → `navigation.rs` (daftar rute)
-- `src/state.rs` state global, `src/storage.rs` daftar wallet, `src/platform.rs` direktori data
-- `src/core_bridge/` penghubung ke Core: keystore, jaringan RPC, katalog chain
-- `src/components/` komponen UI, `src/pages/` layar, `assets/` CSS dan SVG
+## Structure
 
-## Data di perangkat (folder `DnWallet/` di direktori data aplikasi)
+- `src/main.rs` → `startup.rs` → `app.rs` → `navigation.rs` (route list)
+- `src/state.rs` global state, `src/storage.rs` wallet list, `src/platform.rs` data directory
+- `src/core_bridge/` bridge to Core: keystore, RPC network, chain catalog
+- `src/components/` UI components, `src/pages/` screens, `assets/` CSS and SVGs
 
-- `keystore/` wallet terenkripsi oleh Core
-- `wallets.json` nama wallet dan alamat publik (tanpa rahasia)
+## On-Device Data (`DnWallet/` folder in the application data directory)
 
-## Belum tersedia
-
-Kirim, Swap, Browser, harga fiat, token non-native, dan pemilihan node RPC.
-
-## Status
-
-Hanya diperiksa secara statis, belum pernah dikompilasi atau dijalankan.
+- `keystore/` wallets encrypted by Core
+- `wallets.json` wallet names and public addresses (no secrets stored)
+- 

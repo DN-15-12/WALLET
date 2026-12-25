@@ -18,7 +18,7 @@ license = "MIT"
 # Fitur renderer (`desktop` / `mobile`) sengaja TIDAK diaktifkan di sini. `dx` memilih
 # `desktop` untuk Linux/Windows dan `mobile` untuk Android dari fitur milik `wallet-ui`;
 # mengunci `desktop` di workspace akan bentrok dengan target Android.
-dioxus = { version = "0.7" }
+dioxus = { version = "0.7.10" }
 gemstone = { path = "core/gemstone" }
 # Crate Core lain yang tipenya muncul di API gemstone (Chain) atau dipakai langsung
 # (pembangkit mnemonic). Keduanya sudah menjadi dependensi gemstone, jadi tidak menambah

@@ -1,0 +1,100 @@
+
+name: DnWallet Android Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build DnWallet Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;28.2.13676358"
+
+      - name: Configure Android NDK
+        run: |
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, wasm32-unknown-unknown
+
+      - name: Install Dioxus CLI
+        run: |
+          cargo install dioxus-cli \
+            --version 0.7.10 \
+            --locked
+
+      - name: Check toolchain
+        run: |
+          rustc --version
+          cargo --version
+          dx --version
+          java -version
+          sdkmanager --version
+
+      - name: Verify Android configuration
+        run: |
+          grep -E 'min_sdk|target_sdk' wallet-ui/Dioxus.toml
+
+      - name: Build APK
+        working-directory: wallet-ui
+        run: |
+          dx bundle \
+            --platform android \
+            --release \
+            --target aarch64-linux-android \
+            --package-types apk
+
+      - name: Collect APK
+        run: |
+          mkdir -p artifact
+
+          APK=$(find wallet-ui/target \
+            -type f \
+            -name "*.apk" \
+            -print -quit)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK tidak ditemukan."
+            exit 1
+          fi
+
+          echo "APK ditemukan: $APK"
+          cp "$APK" artifact/DnWallet.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: DnWallet-Android-ARM64
+          path: artifact/DnWallet.apk
+          if-no-files-found: error
+          

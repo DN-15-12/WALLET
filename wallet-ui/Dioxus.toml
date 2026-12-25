@@ -8,5 +8,5 @@ short_description = "Non-custodial crypto wallet"
 identifier = "com.dnwallet.app"
 
 [android]
-min_sdk = 28
+min_sdk = 26
 target_sdk = 35
